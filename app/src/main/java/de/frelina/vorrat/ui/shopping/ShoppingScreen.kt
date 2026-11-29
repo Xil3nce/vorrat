@@ -3,7 +3,8 @@ package de.frelina.vorrat.ui.shopping
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.offset
-import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -174,27 +175,34 @@ fun ShoppingScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.shopping_title)) },
+                title = { de.frelina.vorrat.ui.components.ScreenTitle(stringResource(R.string.shopping_title)) },
                 actions = {
-                    if (!state.list.isEmpty) {
-                        IconButton(onClick = onOpenShopMode) {
-                            Icon(Icons.Outlined.Storefront, contentDescription = stringResource(R.string.shop_mode_start))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(end = 8.dp)) {
+                        if (!state.list.isEmpty) {
+                            de.frelina.vorrat.ui.components.GlassIconButton(
+                                Icons.Outlined.Storefront,
+                                stringResource(R.string.shop_mode_start),
+                                onOpenShopMode,
+                            )
                         }
+                        ShoppingMenu(
+                            grouped = state.grouped,
+                            onToggleGrouped = { viewModel.setGrouped(!state.grouped) },
+                            onOpenDepartments = onOpenDepartments,
+                            onOpenMealPlan = onOpenMealPlan,
+                        )
                     }
-                    ShoppingMenu(
-                        grouped = state.grouped,
-                        onToggleGrouped = { viewModel.setGrouped(!state.grouped) },
-                        onOpenDepartments = onOpenDepartments,
-                        onOpenMealPlan = onOpenMealPlan,
-                    )
                 },
             )
         },
         floatingActionButton = {
             // Wie im Bestand: 8 dp nach unten versetzt (nur ~8 dp Abstand zur Navigationsleiste).
-            SmallFloatingActionButton(onClick = { addDialog = true }, modifier = Modifier.offset(y = 8.dp)) {
-                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.shopping_add_hint))
-            }
+            ExtendedFloatingActionButton(
+                onClick = { addDialog = true },
+                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                text = { Text(stringResource(R.string.shopping_fab)) },
+                modifier = Modifier.offset(y = 8.dp),
+            )
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
@@ -203,11 +211,15 @@ fun ShoppingScreen(
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                state.list.isEmpty -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        stringResource(R.string.shopping_empty),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyLarge,
+                state.list.isEmpty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    de.frelina.vorrat.ui.components.EmptyState(
+                        icon = Icons.Outlined.ShoppingCart,
+                        title = stringResource(R.string.shopping_empty_title),
+                        text = stringResource(R.string.shopping_empty),
+                        primaryAction = de.frelina.vorrat.ui.components.EmptyStateAction(
+                            stringResource(R.string.shopping_empty_add),
+                            { addDialog = true },
+                        ),
                     )
                 }
                 state.grouped -> GroupedList(
@@ -343,9 +355,11 @@ private fun ShoppingMenu(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.shopping_menu_more))
-        }
+        de.frelina.vorrat.ui.components.GlassIconButton(
+            Icons.Outlined.MoreVert,
+            stringResource(R.string.shopping_menu_more),
+            { open = true },
+        )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.shopping_group_by_department)) },

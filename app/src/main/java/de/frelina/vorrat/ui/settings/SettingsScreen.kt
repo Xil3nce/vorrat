@@ -150,7 +150,7 @@ fun SettingsScreen(
         )
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.settings_title), fontWeight = FontWeight.SemiBold) }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { de.frelina.vorrat.ui.components.ScreenTitle(stringResource(R.string.settings_title)) }) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             val itemColors = settingsItemColors()

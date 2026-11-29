@@ -3,13 +3,7 @@ package de.frelina.vorrat.ui.stock
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,12 +49,22 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Restaurant
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.ui.graphics.vector.ImageVector
+import de.frelina.vorrat.ui.components.EmptyState
+import de.frelina.vorrat.ui.components.EmptyStateAction
+import de.frelina.vorrat.ui.components.ScreenTitle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -107,32 +111,26 @@ fun StockScreen(
     onReadNfc: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenRecipes: () -> Unit,
+    onScan: () -> Unit,
     viewModel: StockViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     var sortMenu by remember { mutableStateOf(false) }
-    var dialOpen by rememberSaveable { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
+    var addSheet by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
     val listState = rememberLazyListState()
     // Lupe: Liste nach oben scrollen und das Suchfeld fokussieren (auch wenn weit unten gescrollt war).
     var searchRequest by remember { mutableIntStateOf(0) }
     var focusPending by remember { mutableStateOf(false) }
     LaunchedEffect(searchRequest) { if (searchRequest > 0) listState.scrollToItem(0) }
-    BackHandler(enabled = dialOpen) { dialOpen = false }
-    BackHandler(enabled = searchOpen && !dialOpen) { searchOpen = false; viewModel.setQuery("") }
+    BackHandler(enabled = searchOpen) { searchOpen = false; viewModel.setQuery("") }
 
     Scaffold(
         topBar = {
-            Box {
             TopAppBar(
-                title = {
-                    Text(
-                        stringResource(R.string.stock_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                },
+                title = { ScreenTitle(stringResource(R.string.stock_title)) },
                 actions = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(end = 8.dp)) {
                     GlassIconButton(Icons.Outlined.Search, stringResource(R.string.stock_search), {
@@ -146,9 +144,6 @@ fun StockScreen(
                             searchRequest++
                         }
                     })
-                    GlassIconButton(Icons.Outlined.Nfc, stringResource(R.string.nfc_read_title), onReadNfc)
-                    GlassIconButton(Icons.Outlined.Restaurant, stringResource(R.string.recipes_title), onOpenRecipes)
-                    GlassIconButton(Icons.Outlined.History, stringResource(R.string.history_title), onOpenHistory)
                     Box {
                         GlassIconButton(Icons.AutoMirrored.Outlined.Sort, stringResource(R.string.stock_sort), { sortMenu = true })
                         DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
@@ -160,45 +155,26 @@ fun StockScreen(
                             }
                         }
                     }
+                    Box {
+                        GlassIconButton(Icons.Outlined.MoreVert, stringResource(R.string.stock_more_actions), { moreMenu = true })
+                        DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                            MenuItem(Icons.Outlined.Nfc, R.string.nfc_read_title) { moreMenu = false; onReadNfc() }
+                            MenuItem(Icons.Outlined.Restaurant, R.string.recipes_title) { moreMenu = false; onOpenRecipes() }
+                            MenuItem(Icons.Outlined.History, R.string.history_title) { moreMenu = false; onOpenHistory() }
+                        }
+                    }
                     }
                 },
             )
-            // Offener Speed-Dial: Tippen auf die Kopfzeile klappt ihn nur zu.
-            if (dialOpen) {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .clickable(interactionSource = null, indication = null) { dialOpen = false },
-                )
-            }
-            }
         },
         floatingActionButton = {
-            // Speed-Dial: Optionen-Button, darüber klappen "Manuell anlegen" und "Einfrieren" auf.
             // 8 dp nach unten versetzt: nur ~8 dp Abstand zur Navigationsleiste (Scaffold lässt 16 dp).
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ExtendedFloatingActionButton(
+                onClick = { addSheet = true },
+                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                text = { Text(stringResource(R.string.stock_add)) },
                 modifier = Modifier.offset(y = 8.dp),
-            ) {
-                AnimatedVisibility(
-                    visible = dialOpen,
-                    enter = fadeIn() + slideInVertically { it / 2 },
-                    exit = fadeOut() + slideOutVertically { it / 2 },
-                ) {
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SmallFloatingActionButton(onClick = { dialOpen = false; onAddManual() }) {
-                            Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.stock_add_manual))
-                        }
-                        SmallFloatingActionButton(onClick = { dialOpen = false; onAddFrozen() }) {
-                            Icon(Icons.Outlined.AcUnit, contentDescription = stringResource(R.string.frozen_add))
-                        }
-                    }
-                }
-                SmallFloatingActionButton(onClick = { dialOpen = !dialOpen }) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.stock_more_actions))
-                }
-            }
+            )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
@@ -237,11 +213,21 @@ fun StockScreen(
                         UnassignedBanner(state.unassignedCount, onShow = { viewModel.setLocation(StockQueries.NO_LOCATION) })
                     }
                 }
-                if (state.items.isEmpty()) {
+                if (state.items.isEmpty() && state.totalCount == 0) {
+                    item(key = "empty") {
+                        EmptyState(
+                            icon = Icons.Outlined.Inventory2,
+                            title = stringResource(R.string.stock_empty_title),
+                            text = stringResource(R.string.stock_empty),
+                            primaryAction = EmptyStateAction(stringResource(R.string.stock_add_scan), onScan),
+                            secondaryAction = EmptyStateAction(stringResource(R.string.stock_add_manual_short), onAddManual),
+                            modifier = Modifier.padding(top = 48.dp),
+                        )
+                    }
+                } else if (state.items.isEmpty()) {
                     item(key = "empty") {
                         Text(
                             when {
-                                state.totalCount == 0 -> stringResource(R.string.stock_empty)
                                 state.query.isNotBlank() -> stringResource(R.string.search_no_results, state.query.trim())
                                 else -> stringResource(R.string.stock_empty_filtered)
                             },
@@ -263,16 +249,66 @@ fun StockScreen(
                 }
             }
         }
-        if (dialOpen) {
-            // Unsichtbarer Vollflächen-Layer: Tippen irgendwo sonst klappt das Menü zu.
-            Box(
-                Modifier.fillMaxSize().clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { dialOpen = false },
-                ),
-            )
         }
+    }
+    if (addSheet) {
+        AddSheet(
+            onDismiss = { addSheet = false },
+            onScan = { addSheet = false; onScan() },
+            onManual = { addSheet = false; onAddManual() },
+            onFrozen = { addSheet = false; onAddFrozen() },
+        )
+    }
+}
+
+@Composable
+private fun MenuItem(icon: ImageVector, label: Int, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        onClick = onClick,
+        leadingIcon = { Icon(icon, contentDescription = null) },
+    )
+}
+
+/** Auswahl "Hinzufügen": Barcode scannen, ohne Barcode anlegen oder einfrieren. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddSheet(onDismiss: () -> Unit, onScan: () -> Unit, onManual: () -> Unit, onFrozen: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            Text(
+                stringResource(R.string.stock_add),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 8.dp, bottom = 12.dp),
+            )
+            AddOption(Icons.Outlined.QrCodeScanner, R.string.stock_add_scan, R.string.stock_add_scan_hint, onScan)
+            AddOption(Icons.Outlined.Edit, R.string.stock_add_manual_short, R.string.stock_add_manual_hint, onManual)
+            AddOption(Icons.Outlined.AcUnit, R.string.frozen_add, R.string.stock_add_frozen_hint, onFrozen)
+        }
+    }
+}
+
+@Composable
+private fun AddOption(icon: ImageVector, title: Int, subtitle: Int, onClick: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(44.dp).clip(CircleShape).background(primary.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = primary, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(subtitle), style = MaterialTheme.typography.bodyMedium, color = VorratTheme.colors.textSecondary)
         }
     }
 }
@@ -570,26 +606,28 @@ private fun SwipeBackground(direction: SwipeToDismissBoxValue, deleteLabel: Stri
     }
 }
 
-/** Hinweis auf Einträge ohne Ort (z. B. im Laden erfasst) mit Sprung zum Filter "Ohne Ort". */
+/** Hinweis auf Einträge ohne Ort (z. B. im Laden erfasst) mit Sprung zum Filter "Ohne Ort"; dezent in Warnfarbe. */
 @Composable
 private fun UnassignedBanner(count: Int, onShow: () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = MaterialTheme.shapes.medium,
+    val warning = VorratTheme.colors.warning
+    GlassCard(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = warning.copy(alpha = 0.10f), contentColor = MaterialTheme.colorScheme.onSurface),
+        border = BorderStroke(1.dp, warning.copy(alpha = 0.45f)),
     ) {
         Row(
-            Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Outlined.Place, contentDescription = null)
+            Icon(Icons.Outlined.Place, contentDescription = null, tint = warning)
             Text(
                 pluralStringResource(R.plurals.stock_unassigned_banner, count, count),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
             )
-            TextButton(onClick = onShow) { Text(stringResource(R.string.stock_unassigned_show)) }
+            TextButton(onClick = onShow) {
+                Text(stringResource(R.string.stock_unassigned_show), color = warning, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }

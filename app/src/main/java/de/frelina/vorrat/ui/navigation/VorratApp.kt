@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBarsPadding
 import de.frelina.vorrat.ui.components.MessagePill
 import de.frelina.vorrat.ui.components.ToneSnackbarVisuals
 import androidx.compose.foundation.layout.height
@@ -32,7 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -89,9 +87,14 @@ import kotlin.reflect.KClass
 
 private data class TopLevel(val route: Any, val routeClass: KClass<*>, val label: Int, val icon: ImageVector)
 
+private val RAISED_MESSAGE_ROUTES = listOf(
+    StockRoute::class, OverviewRoute::class, ShoppingRoute::class,
+    AddStockRoute::class, EditEntryRoute::class, DuplicateEntryRoute::class, EditProductRoute::class,
+)
+
 private val TOP_LEVEL = listOf(
     TopLevel(StockRoute(), StockRoute::class, R.string.nav_stock, Icons.Outlined.Inventory2),
-    TopLevel(OverviewRoute, OverviewRoute::class, R.string.nav_overview, Icons.Outlined.Dashboard),
+    TopLevel(OverviewRoute, OverviewRoute::class, R.string.nav_overview, Icons.Outlined.Place),
     TopLevel(ScanRoute, ScanRoute::class, R.string.nav_scan, Icons.Outlined.QrCodeScanner),
     TopLevel(ShoppingRoute, ShoppingRoute::class, R.string.nav_shopping, Icons.Outlined.ShoppingCart),
     TopLevel(SettingsRoute, SettingsRoute::class, R.string.nav_settings, Icons.Outlined.Settings),
@@ -129,6 +132,8 @@ fun VorratRoot(
     val backStack by navController.currentBackStackEntryAsState()
     val destination = backStack?.destination
     val showBottomBar = TOP_LEVEL.any { t -> destination?.hierarchy?.any { it.hasRoute(t.routeClass) } == true }
+    // Screens mit FAB bzw. festem Speichern-Knopf unten: Meldung darüber statt darauf.
+    val raiseMessages = RAISED_MESSAGE_ROUTES.any { r -> destination?.hierarchy?.any { it.hasRoute(r) } == true }
     LaunchedEffect(Unit) {
         messages.messages.collect { msg ->
             val text = if (msg.pluralCount != null) {
@@ -200,9 +205,15 @@ fun VorratRoot(
         )
     }
 
-    Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = Color.Transparent,
+        // Meldungen als Glas-Pille unten über der Navigationsleiste (bzw. über FAB/Speichern-Knopf).
+        snackbarHost = {
+            SnackbarHost(
+                snackbar,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = if (raiseMessages) 72.dp else 8.dp),
+            ) { data -> MessagePill(data) }
+        },
         bottomBar = {
             if (showBottomBar) {
                 FloatingNavBar(
@@ -226,6 +237,7 @@ fun VorratRoot(
                     onReadNfc = { nfcReadDialog = true },
                     onOpenHistory = { navController.navigate(HistoryRoute) },
                     onOpenRecipes = { navController.navigate(RecipesRoute) },
+                    onScan = { navController.navigateTopLevel(ScanRoute) },
                 )
             }
             composable<OverviewRoute> {
@@ -353,15 +365,6 @@ fun VorratRoot(
                 de.frelina.vorrat.ui.history.HistoryScreen(onBack = { navController.popBackStack() })
             }
         }
-    }
-    // Meldungen als Glas-Pille oben, knapp unter der Kopfzeile (verdecken weder FABs noch die Navigationsleiste).
-    SnackbarHost(
-        snackbar,
-        modifier = Modifier
-            .align(Alignment.TopCenter)
-            .statusBarsPadding()
-            .padding(top = 60.dp, start = 12.dp, end = 12.dp),
-    ) { data -> MessagePill(data) }
     }
 }
 

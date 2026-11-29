@@ -46,7 +46,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.TopAppBar
+import de.frelina.vorrat.ui.components.ScreenTitle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -154,12 +155,13 @@ fun LocationsScreen(
 
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = {
-                    Text(
-                        stringResource(if (onBack == null) R.string.overview_title else R.string.locations_title),
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    if (onBack == null) {
+                        ScreenTitle(stringResource(R.string.overview_title))
+                    } else {
+                        Text(stringResource(R.string.locations_title), fontWeight = FontWeight.SemiBold)
+                    }
                 },
                 navigationIcon = {
                     if (onBack != null) {

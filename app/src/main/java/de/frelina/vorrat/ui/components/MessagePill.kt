@@ -42,7 +42,7 @@ data class ToneSnackbarVisuals(
 ) : SnackbarVisuals
 
 /**
- * Meldung als Glas-Pille (oben unter der Kopfzeile): Glasfläche, Statuskreis (grün ✓, blau i, rot ×),
+ * Meldung als Glas-Pille (unten über der Navigationsleiste): Glasfläche, Statuskreis (grün ✓, blau i, rot ×),
  * Text und optional eine Aktion wie "Rückgängig" in Akzentgrün.
  */
 @Composable
