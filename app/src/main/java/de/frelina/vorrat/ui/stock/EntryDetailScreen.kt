@@ -63,7 +63,21 @@ import de.frelina.vorrat.domain.CategoryResolver
 import de.frelina.vorrat.domain.Nutrition
 import de.frelina.vorrat.domain.NutritionParser
 import de.frelina.vorrat.ui.components.ProductImage
-import de.frelina.vorrat.ui.components.StockItemCard
+import de.frelina.vorrat.ui.components.SectionLabel
+import de.frelina.vorrat.ui.components.locationText
+import de.frelina.vorrat.ui.components.statusColor
+import de.frelina.vorrat.data.db.StockItem
+import de.frelina.vorrat.domain.ExpiryLogic
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,7 +93,7 @@ fun EntryDetailScreen(
     val nutrition by viewModel.nutrition.collectAsStateWithLifecycle()
     var showNutrition by remember { mutableStateOf(false) }
     var confirmLast by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { viewModel.closed.collect { onBack() } }
     LaunchedEffect(Unit) { viewModel.replaced.collect { onReplace(it) } }
@@ -92,6 +106,37 @@ fun EntryDetailScreen(
                 title = { Text(stringResource(R.string.detail_title), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     GlassIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack, Modifier.padding(start = 8.dp))
+                },
+                actions = {
+                    val item = state.item
+                    if (item != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(end = 8.dp)) {
+                            GlassIconButton(Icons.Outlined.Edit, stringResource(R.string.detail_edit_entry), { onEditEntry(item.entryId) })
+                            Box {
+                                GlassIconButton(Icons.Outlined.MoreVert, stringResource(R.string.stock_more_actions), { moreMenu = true })
+                                DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.detail_edit_product)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Inventory2, contentDescription = null) },
+                                        onClick = { moreMenu = false; onEditProduct(item.productId) },
+                                    )
+                                    if (item.nfcTagId != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.detail_nfc_unlink)) },
+                                            leadingIcon = { Icon(Icons.Outlined.Nfc, contentDescription = null) },
+                                            onClick = { moreMenu = false; viewModel.clearNfcTag() },
+                                        )
+                                    }
+                                    val error = MaterialTheme.colorScheme.error
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.detail_delete_entry), color = error) },
+                                        leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = error) },
+                                        onClick = { moreMenu = false; viewModel.delete() },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 },
             )
         },
@@ -110,91 +155,14 @@ fun EntryDetailScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                GlassCard(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    ProductImage(item.imagePath, size = 112.dp, name = item.productName)
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.Top) {
-                            Text(
-                                item.productName,
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (nutrition != null) {
-                                IconButton(onClick = { showNutrition = true }) {
-                                    Icon(
-                                        Icons.Outlined.Info,
-                                        contentDescription = stringResource(R.string.nutrition_show),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            }
-                        }
-                        item.brand?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = VorratTheme.colors.textTertiary) }
-                        val product = state.product
-                        product?.barcode?.let { Text(stringResource(R.string.detail_barcode, it), style = MaterialTheme.typography.bodySmall, color = VorratTheme.colors.textSecondary) }
-                        CategoryResolver.displayName(product?.category)?.let {
-                            Text(stringResource(R.string.detail_category, it), style = MaterialTheme.typography.bodySmall, color = VorratTheme.colors.textSecondary)
-                        }
-                        if (product?.packageSize != null) {
-                            val unit = state.units.firstOrNull { it.id == product.unitId }?.symbol.orEmpty()
-                            Text(
-                                stringResource(R.string.detail_package, product.packageSize.toPlainString(), unit),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = VorratTheme.colors.textSecondary,
-                            )
-                        }
-                    }
-                }
-                }
-
-                StockItemCard(item, state.today, state.leadDays, onClick = null)
-                item.openedAt?.let { opened ->
-                    Text(
-                        stringResource(R.string.opened_since, Validation.formatDate(opened)),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = { openedDialog = true }, modifier = Modifier.weight(1f).height(48.dp)) {
-                        Icon(Icons.Outlined.LockOpen, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(if (item.openedAt == null) R.string.opened_action else R.string.opened_edit))
-                    }
-                    OutlinedButton(onClick = viewModel::addToShoppingList, modifier = Modifier.weight(1f).height(48.dp)) {
-                        Icon(Icons.Outlined.AddShoppingCart, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.shopping_add_short))
-                    }
-                }
-                item.note?.takeIf { it.isNotBlank() }?.let {
-                    Text(stringResource(R.string.detail_note, it), style = MaterialTheme.typography.bodyMedium)
-                }
-                GlassCard(Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(Icons.Outlined.Nfc, contentDescription = null, tint = VorratTheme.colors.textTertiary)
-                    Text(
-                        stringResource(if (item.nfcTagId != null) R.string.nfc_linked else R.string.nfc_not_linked),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (item.nfcTagId != null) {
-                        androidx.compose.material3.TextButton(onClick = viewModel::clearNfcTag) {
-                            Text(stringResource(R.string.nfc_unlink))
-                        }
-                    }
-                    OutlinedButton(onClick = { nfcDialog = true }) {
-                        Text(stringResource(if (item.nfcTagId != null) R.string.nfc_rewrite else R.string.nfc_write))
-                    }
-                }
-                }
+                HeaderCard(
+                    item = item,
+                    state = state,
+                    hasNutrition = nutrition != null,
+                    onShowNutrition = { showNutrition = true },
+                )
                 if (nfcDialog) {
                     de.frelina.vorrat.nfc.NfcDialog(
                         mode = de.frelina.vorrat.nfc.NfcMode.Write(viewModel.nfcEntryId),
@@ -203,44 +171,57 @@ fun EntryDetailScreen(
                     )
                 }
 
-                // Anzahl +/- (große Touch-Ziele)
+                SectionLabel(stringResource(R.string.detail_quantity), Modifier.padding(top = 8.dp, start = 4.dp))
                 GlassCard(Modifier.fillMaxWidth()) {
                     Row(
-                        Modifier.fillMaxWidth().padding(16.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         FilledTonalIconButton(
                             onClick = { if (item.quantity <= 1) confirmLast = true else viewModel.decrease() },
-                            modifier = Modifier.size(64.dp),
+                            modifier = Modifier.size(48.dp),
                         ) { Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.action_decrease)) }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(R.string.detail_quantity), style = MaterialTheme.typography.labelLarge, color = VorratTheme.colors.textSecondary)
-                            Text(
-                                stringResource(R.string.quantity_label, item.quantity),
-                                style = MaterialTheme.typography.headlineMedium,
-                            )
-                        }
-                        FilledTonalIconButton(onClick = viewModel::increase, modifier = Modifier.size(64.dp)) {
+                        Text(
+                            stringResource(R.string.quantity_label, item.quantity),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f),
+                        )
+                        FilledTonalIconButton(onClick = viewModel::increase, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.action_increase))
                         }
                     }
                 }
 
-                OutlinedButton(onClick = { onEditEntry(item.entryId) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                    Icon(Icons.Outlined.Edit, contentDescription = null)
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.detail_edit_entry))
+                SectionLabel(stringResource(R.string.detail_actions), Modifier.padding(top = 8.dp, start = 4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    ActionButton(
+                        Icons.Outlined.LockOpen,
+                        stringResource(if (item.openedAt == null) R.string.opened_action else R.string.opened_edit),
+                        { openedDialog = true },
+                        Modifier.weight(1f),
+                    )
+                    ActionButton(
+                        Icons.Outlined.AddShoppingCart,
+                        stringResource(R.string.shopping_add_short),
+                        viewModel::addToShoppingList,
+                        Modifier.weight(1f),
+                    )
                 }
-                OutlinedButton(onClick = { onEditProduct(item.productId) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                    Icon(Icons.Outlined.Edit, contentDescription = null)
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.detail_edit_product))
-                }
-                OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                    Icon(Icons.Outlined.Delete, contentDescription = null)
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.detail_delete_entry))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    ActionButton(
+                        Icons.Outlined.Place,
+                        stringResource(if (item.locationId == null) R.string.detail_assign_location else R.string.detail_change_location),
+                        { onEditEntry(item.entryId) },
+                        Modifier.weight(1f),
+                    )
+                    ActionButton(
+                        Icons.Outlined.Nfc,
+                        stringResource(if (item.nfcTagId != null) R.string.nfc_rewrite else R.string.nfc_write),
+                        { nfcDialog = true },
+                        Modifier.weight(1f),
+                    )
                 }
             }
         }
@@ -276,18 +257,109 @@ fun EntryDetailScreen(
             dismissButton = { TextButton(onClick = { confirmLast = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.detail_delete_confirm_title)) },
-            text = { Text(stringResource(R.string.detail_delete_confirm_text)) },
-            confirmButton = {
-                TextButton(onClick = { confirmDelete = false; viewModel.delete() }) {
-                    Text(stringResource(R.string.action_delete))
+}
+
+/** Kopfkarte: Bild, Name, "Marke · Kategorie · Packung" und darunter die Eckdaten des Eintrags im Raster. */
+@Composable
+private fun HeaderCard(item: StockItem, state: EntryDetailState, hasNutrition: Boolean, onShowNutrition: () -> Unit) {
+    val colors = VorratTheme.colors
+    val product = state.product
+    val packageText = product?.packageSize?.let { size ->
+        val unit = state.units.firstOrNull { it.id == product.unitId }?.symbol.orEmpty()
+        stringResource(R.string.detail_package_value, size.toPlainString(), unit).trim()
+    }
+    val subtitle = listOfNotNull(
+        item.brand?.takeIf { it.isNotBlank() },
+        CategoryResolver.displayName(product?.category),
+        packageText,
+    ).joinToString(" · ")
+    GlassCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ProductImage(item.imagePath, size = 72.dp, name = item.productName)
+                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    Text(item.productName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    if (subtitle.isNotEmpty()) {
+                        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                    }
                 }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
+                if (hasNutrition) {
+                    IconButton(onClick = onShowNutrition) {
+                        Icon(
+                            Icons.Outlined.Info,
+                            contentDescription = stringResource(R.string.nutrition_show),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 14.dp), color = colors.glassBorder)
+            val expiry = item.effectiveExpiry
+            val stateLines = buildList {
+                item.openedAt?.let { add(stringResource(R.string.detail_opened_since, Validation.formatDate(it))) }
+                item.frozenAt?.let { add(stringResource(R.string.detail_frozen_since, Validation.formatDate(it))) }
+                if (isEmpty()) add(stringResource(R.string.detail_state_unopened))
+            }
+            val cells = buildList {
+                add(
+                    DetailCell(
+                        stringResource(R.string.field_location),
+                        if (item.locationId == null) stringResource(R.string.detail_location_none) else locationText(item),
+                        if (item.locationId == null) colors.warning else null,
+                    ),
+                )
+                add(
+                    DetailCell(
+                        stringResource(if (expiry != null && expiry != item.expiryDate) R.string.detail_use_by else R.string.detail_expiry),
+                        expiry?.let { Validation.formatDate(it) } ?: stringResource(R.string.detail_expiry_none),
+                        expiry?.let { statusColor(ExpiryLogic.status(it, state.today, state.leadDays)) },
+                    ),
+                )
+                add(DetailCell(stringResource(R.string.detail_state), stateLines.joinToString("\n")))
+                add(
+                    DetailCell(
+                        stringResource(R.string.detail_nfc),
+                        stringResource(if (item.nfcTagId != null) R.string.detail_nfc_yes else R.string.detail_nfc_no),
+                    ),
+                )
+                product?.barcode?.takeIf { it.isNotBlank() }?.let { add(DetailCell(stringResource(R.string.field_barcode), it)) }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                cells.chunked(2).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { cell -> DetailValue(cell, Modifier.weight(1f)) }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                item.note?.takeIf { it.isNotBlank() }?.let {
+                    DetailValue(DetailCell(stringResource(R.string.field_note), it), Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+private data class DetailCell(val label: String, val value: String, val color: Color? = null)
+
+@Composable
+private fun DetailValue(cell: DetailCell, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(cell.label, style = MaterialTheme.typography.labelMedium, color = VorratTheme.colors.textSecondary)
+        Text(
+            cell.value,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = cell.color ?: MaterialTheme.colorScheme.onSurface,
         )
+    }
+}
+
+@Composable
+private fun ActionButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedButton(onClick = onClick, modifier = modifier.height(48.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.size(8.dp))
+        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
