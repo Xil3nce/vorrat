@@ -35,6 +35,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import de.frelina.vorrat.domain.Validated
 import de.frelina.vorrat.domain.Validation
+import de.frelina.vorrat.domain.ValidationError
+import de.frelina.vorrat.ui.components.NumberField
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.LocalTextStyle
 import de.frelina.vorrat.ui.components.AmountBadge
 import de.frelina.vorrat.ui.components.SegmentRing
 import de.frelina.vorrat.ui.components.glassBorder
@@ -853,10 +857,10 @@ private fun ShoppingAddDialog(
     onAdd: (name: String, quantity: Int, packageSize: BigDecimal?, unit: String?, pick: AddPick?) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
-    var quantity by rememberSaveable { mutableIntStateOf(1) }
+    var quantityText by rememberSaveable { mutableStateOf("1") }
+    val quantity = parseCount(quantityText)
     var size by rememberSaveable { mutableStateOf("") }
     var unit by rememberSaveable { mutableStateOf("") }
-    var unitOpen by remember { mutableStateOf(false) }
     var pick by remember { mutableStateOf<AddPick?>(null) }
     val focus = remember { FocusRequester() }
     val sizeResult = Validation.optionalPositiveDecimal(size)
@@ -877,8 +881,8 @@ private fun ShoppingAddDialog(
                         pick = null
                         onQueryChange(name)
                     },
-                    label = { Text(stringResource(R.string.shopping_edit_name)) },
-                    supportingText = { Text(stringResource(R.string.shopping_add_search_hint)) },
+                    label = { Text(stringResource(R.string.shopping_edit_name), maxLines = 1) },
+                    placeholder = { Text(stringResource(R.string.shopping_add_name_placeholder), maxLines = 1) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { if (search.canSearchOnline) onSearchOnline() }),
@@ -908,65 +912,30 @@ private fun ShoppingAddDialog(
                         },
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.shopping_edit_quantity), modifier = Modifier.weight(1f))
-                    IconButton(onClick = { quantity-- }, enabled = quantity > 1) {
-                        Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.action_decrease))
-                    }
-                    Text(
-                        stringResource(R.string.shopping_quantity, quantity),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    IconButton(onClick = { quantity++ }, enabled = quantity < RemoteMapper.MAX_COUNT) {
-                        Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.action_increase))
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = size,
-                        onValueChange = { size = it },
-                        label = { Text(stringResource(R.string.shopping_edit_package)) },
-                        isError = sizeError != null,
-                        supportingText = sizeError?.let { e -> { Text(validationMessage(e)) } },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                        modifier = Modifier.weight(1f),
-                    )
-                    ExposedDropdownMenuBox(
-                        expanded = unitOpen,
-                        onExpandedChange = { unitOpen = it },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        OutlinedTextField(
-                            value = unit.ifEmpty { stringResource(R.string.shopping_edit_unit_none) },
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(stringResource(R.string.shopping_edit_unit)) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitOpen) },
-                            singleLine = true,
-                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                        )
-                        ExposedDropdownMenu(expanded = unitOpen, onDismissRequest = { unitOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.shopping_edit_unit_none)) },
-                                onClick = { unit = ""; unitOpen = false },
-                            )
-                            (unitSymbols + listOfNotNull(unit.takeIf { it.isNotEmpty() })).distinct().forEach { symbol ->
-                                DropdownMenuItem(text = { Text(symbol) }, onClick = { unit = symbol; unitOpen = false })
-                            }
-                        }
-                    }
-                }
+                de.frelina.vorrat.ui.components.SectionLabel(
+                    stringResource(R.string.shopping_section_amount),
+                    Modifier.padding(top = 4.dp),
+                )
+                CountStepper(text = quantityText, onTextChange = { quantityText = it })
+                PackageFields(
+                    size = size,
+                    onSizeChange = { size = it },
+                    sizeError = sizeError,
+                    unit = unit,
+                    onUnitChange = { unit = it },
+                    unitOptions = (unitSymbols + listOfNotNull(unit.takeIf { it.isNotEmpty() })).distinct(),
+                    imeAction = ImeAction.Done,
+                )
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
                     val value = if (sizeResult is Validated.Ok) sizeResult.value else null
-                    onAdd(name, quantity, value, if (value != null) unit.ifEmpty { null } else null, pick)
+                    val count = quantity ?: return@TextButton
+                    onAdd(name, count, value, if (value != null) unit.ifEmpty { null } else null, pick)
                 },
-                enabled = sizeError == null && name.isNotBlank(),
+                enabled = sizeError == null && name.isNotBlank() && quantity != null,
             ) { Text(stringResource(R.string.shopping_add)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
@@ -983,7 +952,10 @@ private fun AddSearchResults(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (search.local.isNotEmpty()) {
-            SearchSectionLabel(stringResource(R.string.shopping_add_own_products))
+            de.frelina.vorrat.ui.components.SectionLabel(
+                stringResource(R.string.shopping_add_own_products),
+                Modifier.padding(top = 4.dp, bottom = 2.dp),
+            )
             search.local.forEach { p ->
                 SuggestionRow(
                     title = p.name,
@@ -995,7 +967,7 @@ private fun AddSearchResults(
         }
         when (val online = search.online) {
             OnlineSearch.Idle -> if (search.canSearchOnline) {
-                TextButton(onClick = onSearchOnline) {
+                OutlinedButton(onClick = onSearchOnline, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.shopping_add_search_off))
@@ -1010,7 +982,10 @@ private fun AddSearchResults(
                 Text(stringResource(R.string.shopping_add_search_loading), style = MaterialTheme.typography.bodyMedium)
             }
             is OnlineSearch.Done -> {
-                SearchSectionLabel(stringResource(R.string.shopping_add_off_results))
+                de.frelina.vorrat.ui.components.SectionLabel(
+                    stringResource(R.string.shopping_add_off_results),
+                    Modifier.padding(top = 4.dp, bottom = 2.dp),
+                )
                 if (online.hits.isEmpty()) {
                     Text(
                         stringResource(R.string.shopping_add_off_empty),
@@ -1027,26 +1002,104 @@ private fun AddSearchResults(
                     )
                 }
             }
-            is OnlineSearch.Failed -> Column {
+            is OnlineSearch.Failed -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     stringResource(searchErrorText(online.kind)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
-                TextButton(onClick = onSearchOnline) { Text(stringResource(R.string.shopping_add_search_retry)) }
+                OutlinedButton(onClick = onSearchOnline, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.shopping_add_search_retry))
+                }
             }
         }
     }
 }
 
+/** Anzahl aus dem Textfeld: gültig ist 1..[RemoteMapper.MAX_COUNT], sonst null. */
+private fun parseCount(text: String): Int? =
+    (Validation.quantity(text) as? Validated.Ok)?.value?.takeIf { it <= RemoteMapper.MAX_COUNT }
+
+private val MAX_COUNT_DIGITS = RemoteMapper.MAX_COUNT.toString().length
+
+/** Anzahl wie im Bestandsformular: "−", direkt eintippbares Feld, "+". */
 @Composable
-private fun SearchSectionLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp),
-    )
+private fun CountStepper(text: String, onTextChange: (String) -> Unit) {
+    val count = parseCount(text)
+    // Leeres Feld nur sperren (kein roter Hinweis beim Neutippen); "0" usw. mit Hinweis.
+    val error = if (text.isEmpty()) null else (Validation.quantity(text) as? Validated.Error)?.error
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalIconButton(
+            onClick = { onTextChange(((count ?: 1) - 1).coerceAtLeast(1).toString()) },
+            enabled = (count ?: 1) > 1,
+            modifier = Modifier.size(48.dp),
+        ) { Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.action_decrease)) }
+        NumberField(
+            value = text,
+            onValueChange = { v -> onTextChange(v.filter(Char::isDigit).take(MAX_COUNT_DIGITS)) },
+            label = stringResource(R.string.field_quantity),
+            error = error,
+            textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
+            modifier = Modifier.weight(1f),
+        )
+        FilledTonalIconButton(
+            onClick = { onTextChange(((count ?: 0) + 1).coerceIn(1, RemoteMapper.MAX_COUNT).toString()) },
+            enabled = (count ?: 0) < RemoteMapper.MAX_COUNT,
+            modifier = Modifier.size(48.dp),
+        ) { Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.action_increase)) }
+    }
+}
+
+/** Packungsgröße (optional, Dezimal) und Einheit nebeneinander – im Dialog und im Bearbeiten-Sheet. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PackageFields(
+    size: String,
+    onSizeChange: (String) -> Unit,
+    sizeError: ValidationError?,
+    unit: String,
+    onUnitChange: (String) -> Unit,
+    unitOptions: List<String>,
+    imeAction: ImeAction,
+) {
+    var unitOpen by remember { mutableStateOf(false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = size,
+            onValueChange = onSizeChange,
+            label = { Text(stringResource(R.string.shopping_edit_package), maxLines = 1) },
+            placeholder = { Text(stringResource(R.string.shopping_package_placeholder), maxLines = 1) },
+            isError = sizeError != null,
+            supportingText = sizeError?.let { e -> { Text(validationMessage(e)) } },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
+            modifier = Modifier.weight(1.1f),
+        )
+        ExposedDropdownMenuBox(
+            expanded = unitOpen,
+            onExpandedChange = { unitOpen = it },
+            modifier = Modifier.weight(1f),
+        ) {
+            OutlinedTextField(
+                value = unit.ifEmpty { stringResource(R.string.shopping_edit_unit_none) },
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(stringResource(R.string.shopping_edit_unit), maxLines = 1) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitOpen) },
+                singleLine = true,
+                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            )
+            ExposedDropdownMenu(expanded = unitOpen, onDismissRequest = { unitOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.shopping_edit_unit_none)) },
+                    onClick = { onUnitChange(""); unitOpen = false },
+                )
+                unitOptions.forEach { symbol ->
+                    DropdownMenuItem(text = { Text(symbol) }, onClick = { onUnitChange(symbol); unitOpen = false })
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1177,7 +1230,8 @@ private fun ShoppingItemSheet(
 ) {
     val item = entry.item
     var name by rememberSaveable { mutableStateOf(item.name) }
-    var quantity by rememberSaveable { mutableIntStateOf(item.quantity) }
+    var quantityText by rememberSaveable { mutableStateOf(item.quantity.toString()) }
+    val quantity = parseCount(quantityText)
     var size by rememberSaveable { mutableStateOf(item.packageSize?.toPlainString()?.replace('.', ',').orEmpty()) }
     var unit by rememberSaveable { mutableStateOf(item.unitSymbol.orEmpty()) }
     var department by rememberSaveable { mutableStateOf(currentDepartmentId) }
@@ -1186,7 +1240,6 @@ private fun ShoppingItemSheet(
     var linkedId by rememberSaveable { mutableStateOf(item.productId) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var pick by remember { mutableStateOf<AddPick?>(null) }
-    var unitOpen by remember { mutableStateOf(false) }
     var departmentOpen by remember { mutableStateOf(false) }
     val sizeResult = Validation.optionalPositiveDecimal(size)
     val sizeError = (sizeResult as? Validated.Error)?.error
@@ -1228,56 +1281,20 @@ private fun ShoppingItemSheet(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.shopping_edit_quantity), modifier = Modifier.weight(1f))
-                IconButton(onClick = { quantity-- }, enabled = quantity > 1) {
-                    Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.action_decrease))
-                }
-                Text(
-                    stringResource(R.string.shopping_quantity, quantity),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                IconButton(onClick = { quantity++ }, enabled = quantity < RemoteMapper.MAX_COUNT) {
-                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.action_increase))
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = size,
-                    onValueChange = { size = it },
-                    label = { Text(stringResource(R.string.shopping_edit_package), maxLines = 1) },
-                    isError = sizeError != null,
-                    supportingText = sizeError?.let { e -> { Text(validationMessage(e)) } },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                    modifier = Modifier.weight(1.1f),
-                )
-                ExposedDropdownMenuBox(
-                    expanded = unitOpen,
-                    onExpandedChange = { unitOpen = it },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    OutlinedTextField(
-                        value = unit.ifEmpty { stringResource(R.string.shopping_edit_unit_none) },
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(stringResource(R.string.shopping_edit_unit), maxLines = 1) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitOpen) },
-                        singleLine = true,
-                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                    )
-                    ExposedDropdownMenu(expanded = unitOpen, onDismissRequest = { unitOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.shopping_edit_unit_none)) },
-                            onClick = { unit = ""; unitOpen = false },
-                        )
-                        unitOptions.forEach { symbol ->
-                            DropdownMenuItem(text = { Text(symbol) }, onClick = { unit = symbol; unitOpen = false })
-                        }
-                    }
-                }
-            }
+            de.frelina.vorrat.ui.components.SectionLabel(
+                stringResource(R.string.shopping_section_amount),
+                Modifier.padding(top = 4.dp),
+            )
+            CountStepper(text = quantityText, onTextChange = { quantityText = it })
+            PackageFields(
+                size = size,
+                onSizeChange = { size = it },
+                sizeError = sizeError,
+                unit = unit,
+                onUnitChange = { unit = it },
+                unitOptions = unitOptions,
+                imeAction = ImeAction.Next,
+            )
 
             de.frelina.vorrat.ui.components.SectionLabel(stringResource(R.string.shopping_edit_section_place), Modifier.padding(top = 4.dp))
             ExposedDropdownMenuBox(expanded = departmentOpen, onExpandedChange = { departmentOpen = it }) {
@@ -1433,10 +1450,11 @@ private fun ShoppingItemSheet(
                 Button(
                     onClick = {
                         val value = if (sizeResult is Validated.Ok) sizeResult.value else null
+                        val count = quantity ?: return@Button
                         onSave(
                             ShoppingItemUpdate(
                                 name = name,
-                                quantity = quantity,
+                                quantity = count,
                                 packageSize = value,
                                 unitSymbol = unit.ifEmpty { null },
                                 note = note,
@@ -1447,7 +1465,7 @@ private fun ShoppingItemSheet(
                             department.takeIf { it != currentDepartmentId },
                         )
                     },
-                    enabled = sizeError == null && name.isNotBlank(),
+                    enabled = sizeError == null && name.isNotBlank() && quantity != null,
                 ) { Text(stringResource(R.string.action_save)) }
             }
         }
