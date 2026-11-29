@@ -3,6 +3,7 @@ package de.frelina.vorrat.data.repo
 import de.frelina.vorrat.data.db.ProductDao
 import de.frelina.vorrat.data.db.ProductEntity
 import de.frelina.vorrat.data.image.ImageStore
+import de.frelina.vorrat.data.sync.RemoteMapper
 import de.frelina.vorrat.data.sync.RemoteWriter
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -36,5 +37,16 @@ class ProductRepository @Inject constructor(
         if (old?.imagePath != null && old.imagePath != product.imagePath) {
             imageStore.delete(old.imagePath)
         }
+    }
+
+    /**
+     * Mindestbestand setzen (z. B. von der Einkaufsliste aus); null oder ≤ 0 entfernt ihn, Werte über
+     * [RemoteMapper.MAX_COUNT] werden gekappt. Geht wie [update] über Room und den Haushalt-Sync.
+     */
+    suspend fun setMinStock(productId: String, minStock: Int?) {
+        val product = productDao.getById(productId) ?: return
+        val value = minStock?.takeIf { it > 0 }?.coerceAtMost(RemoteMapper.MAX_COUNT)
+        if (product.minStock == value) return
+        update(product.copy(minStock = value))
     }
 }

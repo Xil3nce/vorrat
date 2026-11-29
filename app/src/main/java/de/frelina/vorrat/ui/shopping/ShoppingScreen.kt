@@ -77,6 +77,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import de.frelina.vorrat.ui.components.GlassCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -166,6 +167,7 @@ fun ShoppingScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var changeTarget by remember { mutableStateOf<Pair<ShoppingPayload, String>?>(null) }
+    var minStockTarget by remember { mutableStateOf<Shortage?>(null) }
     var editTarget by remember { mutableStateOf<ShoppingEntry?>(null) }
     var addDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -216,6 +218,7 @@ fun ShoppingScreen(
                     onMoveToDepartment = viewModel::moveToDepartment,
                     onSaveDepartmentOrder = viewModel::saveDepartmentOrder,
                     onChangeDepartment = { payload, current -> changeTarget = payload to current },
+                    onChangeMinStock = { minStockTarget = it },
                 )
                 else -> LazyColumn(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = LIST_BOTTOM_PADDING),
@@ -228,6 +231,7 @@ fun ShoppingScreen(
                                 s,
                                 units = state.units,
                                 onBought = { onBought(s.product.id, null, s.product.name) },
+                                onChangeMinStock = { minStockTarget = s },
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -301,6 +305,17 @@ fun ShoppingScreen(
                 editTarget = null
                 viewModel.resetAddSearch()
                 viewModel.saveEntry(entry.item.id, update, pick, departmentId)
+            },
+        )
+    }
+
+    minStockTarget?.let { shortage ->
+        MinStockDialog(
+            shortage = shortage,
+            onDismiss = { minStockTarget = null },
+            onSave = { value ->
+                minStockTarget = null
+                viewModel.setMinStock(shortage.product.id, value)
             },
         )
     }
@@ -398,6 +413,7 @@ private fun GroupedList(
     onMoveToDepartment: (ShoppingPayload, String) -> Unit,
     onSaveDepartmentOrder: (List<String>) -> Unit,
     onChangeDepartment: (ShoppingPayload, String) -> Unit,
+    onChangeMinStock: (Shortage) -> Unit,
 ) {
     val lazyListState = rememberLazyListState()
     var local by remember { mutableStateOf<List<BoardRow<ShoppingPayload>>?>(null) }
@@ -490,6 +506,7 @@ private fun GroupedList(
                             s = payload.shortage,
                             units = state.units,
                             onBought = { onBought(payload.shortage.product.id, null, payload.shortage.product.name) },
+                            onChangeMinStock = { onChangeMinStock(payload.shortage) },
                             modifier = dragModifier,
                             onChangeDepartment = change,
                         )
@@ -552,7 +569,7 @@ private fun SectionLabel(text: Int) {
 
 /**
  * Karte im Stil der Bestandsliste: Bild links, Name/Marke/Detail in der Mitte, Menge rechts.
- * Mit [onChangeDepartment] erscheint ein Menü "Abteilung ändern …".
+ * Mit [onChangeDepartment] bzw. [onChangeMinStock] erscheint ein Menü "Abteilung ändern …" / "Mindestbestand ändern …".
  */
 @Composable
 internal fun ShoppingCard(
@@ -564,6 +581,7 @@ internal fun ShoppingCard(
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
     onChangeDepartment: (() -> Unit)? = null,
+    onChangeMinStock: (() -> Unit)? = null,
     trailing: @Composable () -> Unit,
 ) {
     // Hervorgehoben (unter Mindestbestand): gelblicher Rand statt farbiger Fläche.
@@ -585,7 +603,9 @@ internal fun ShoppingCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (onChangeDepartment != null) ItemMenu(name, onChangeDepartment)
+                    if (onChangeDepartment != null || onChangeMinStock != null) {
+                        ItemMenu(name, onChangeDepartment, onChangeMinStock)
+                    }
                 }
                 brand?.takeIf { it.isNotBlank() }?.let {
                     Text(
@@ -603,9 +623,9 @@ internal fun ShoppingCard(
     }
 }
 
-/** Kleines Menü am Eintrag: "Abteilung ändern …" (Alternative zum Ziehen). */
+/** Kleines Menü am Eintrag: "Abteilung ändern …" (Alternative zum Ziehen), bei Nachkaufen "Mindestbestand ändern …". */
 @Composable
-private fun ItemMenu(name: String, onChangeDepartment: () -> Unit) {
+private fun ItemMenu(name: String, onChangeDepartment: (() -> Unit)?, onChangeMinStock: (() -> Unit)?) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.size(36.dp)) {
@@ -616,10 +636,18 @@ private fun ItemMenu(name: String, onChangeDepartment: () -> Unit) {
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.shopping_change_department)) },
-                onClick = { open = false; onChangeDepartment() },
-            )
+            if (onChangeDepartment != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.shopping_change_department)) },
+                    onClick = { open = false; onChangeDepartment() },
+                )
+            }
+            if (onChangeMinStock != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.shopping_change_min_stock)) },
+                    onClick = { open = false; onChangeMinStock() },
+                )
+            }
         }
     }
 }
@@ -629,10 +657,12 @@ private fun ShortageRow(
     s: Shortage,
     units: Map<String, String>,
     onBought: () -> Unit,
+    onChangeMinStock: () -> Unit,
     modifier: Modifier = Modifier,
     onChangeDepartment: (() -> Unit)? = null,
 ) {
     val changeLabel = stringResource(R.string.shopping_change_department)
+    val minStockLabel = stringResource(R.string.shopping_change_min_stock)
     ShoppingCard(
         imagePath = s.product.imagePath,
         name = s.product.name,
@@ -648,12 +678,14 @@ private fun ShortageRow(
         },
         onClick = onBought,
         modifier = modifier.semantics {
-            if (onChangeDepartment != null) {
-                customActions = listOf(CustomAccessibilityAction(changeLabel) { onChangeDepartment(); true })
-            }
+            customActions = listOfNotNull(
+                onChangeDepartment?.let { change -> CustomAccessibilityAction(changeLabel) { change(); true } },
+                CustomAccessibilityAction(minStockLabel) { onChangeMinStock(); true },
+            )
         },
         highlighted = true,
         onChangeDepartment = onChangeDepartment,
+        onChangeMinStock = onChangeMinStock,
     ) {
         Column(horizontalAlignment = Alignment.End) {
             val pack = ShoppingLogic.packageLabel(s.product.packageSize, s.product.unitId?.let(units::get))
@@ -937,6 +969,68 @@ private fun ShoppingAddDialog(
                 },
                 enabled = sizeError == null && name.isNotBlank() && quantity != null,
             ) { Text(stringResource(R.string.shopping_add)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/**
+ * Mindestbestand einer Nachkaufen-Karte ändern oder entfernen (ohne das Produkt erst in den Bestand aufzunehmen).
+ * [onSave] erhält den neuen Wert, null = entfernen.
+ */
+@Composable
+private fun MinStockDialog(shortage: Shortage, onDismiss: () -> Unit, onSave: (Int?) -> Unit) {
+    val product = shortage.product
+    var countText by rememberSaveable(product.id) { mutableStateOf(shortage.min.toString()) }
+    val count = parseCount(countText)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.field_min_stock)) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ProductImage(product.imagePath, 40.dp, name = product.name)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            product.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            stringResource(R.string.shopping_min_stock_have, shortage.have),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = VorratTheme.colors.textSecondary,
+                        )
+                    }
+                }
+                de.frelina.vorrat.ui.components.SectionLabel(
+                    stringResource(R.string.field_min_stock),
+                    Modifier.padding(top = 4.dp),
+                )
+                CountStepper(text = countText, onTextChange = { countText = it })
+                Text(
+                    stringResource(R.string.shopping_min_stock_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = VorratTheme.colors.textSecondary,
+                )
+                TextButton(
+                    onClick = { onSave(null) },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.shopping_min_stock_remove))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { count?.let(onSave) }, enabled = count != null) {
+                Text(stringResource(R.string.action_save))
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )

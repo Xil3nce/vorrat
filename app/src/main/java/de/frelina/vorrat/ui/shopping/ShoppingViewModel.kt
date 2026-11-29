@@ -12,6 +12,7 @@ import de.frelina.vorrat.data.off.LookedUpProduct
 import de.frelina.vorrat.data.off.LookupErrorKind
 import de.frelina.vorrat.data.off.OpenFoodFactsSource
 import de.frelina.vorrat.data.off.SearchResult
+import de.frelina.vorrat.data.repo.ProductRepository
 import de.frelina.vorrat.data.repo.ProductSearchRepository
 import de.frelina.vorrat.data.repo.DepartmentRepository
 import de.frelina.vorrat.data.repo.ShoppingEntry
@@ -122,6 +123,7 @@ class ShoppingViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val messages: UiMessages,
     private val search: ProductSearchRepository,
+    private val productRepository: ProductRepository,
     catalogRepository: CatalogRepository,
 ) : ViewModel() {
 
@@ -250,6 +252,11 @@ class ShoppingViewModel @Inject constructor(
         val name = state.value.departments.firstOrNull { it.id == departmentId }?.name
             ?: DepartmentDefaults.nameOf(departmentId).orEmpty()
         messages.show(UiMessage(R.string.shopping_department_assigned, listOf(payload.name, name)))
+    }
+
+    /** Mindestbestand eines Produkts ändern (null = entfernen); die Liste folgt über die Flows. */
+    fun setMinStock(productId: String, minStock: Int?) = viewModelScope.launch {
+        productRepository.setMinStock(productId, minStock)
     }
 
     /** Reihenfolge der sichtbaren Abteilungen speichern (gilt im ganzen Haushalt); leere behalten ihren Platz. */

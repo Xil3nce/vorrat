@@ -775,6 +775,10 @@ Neue Anzahl: %1$d + %2$d = %3$d</string>
     <string name="shopping_change_department_title">Abteilung für „%1$s“</string>
     <string name="shopping_department_assigned">„%1$s“ gehört jetzt zu „%2$s“</string>
     <string name="shopping_item_options">Optionen für „%1$s“</string>
+    <string name="shopping_change_min_stock">Mindestbestand ändern …</string>
+    <string name="shopping_min_stock_have">Im Bestand: %1$d</string>
+    <string name="shopping_min_stock_hint">Liegt der Bestand darunter, kommt das Produkt automatisch auf die Einkaufsliste.</string>
+    <string name="shopping_min_stock_remove">Mindestbestand entfernen</string>
 
     <!-- Abteilungen verwalten -->
     <string name="departments_title">Abteilungen</string>
