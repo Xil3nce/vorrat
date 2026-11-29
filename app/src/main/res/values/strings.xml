@@ -89,7 +89,6 @@
     <string name="opened_use_by">Verbrauchen bis %1$s</string>
     <string name="opened_split_hint">Bei mehreren Packungen wird eine als eigener, geöffneter Eintrag abgetrennt.</string>
     <string name="opened_clear">Nicht geöffnet</string>
-    <string name="opened_since">Geöffnet am %1$s</string>
     <string name="opened_badge">Geöffnet %1$s</string>
     <string name="opened_done">Als geöffnet markiert</string>
     <string name="opened_split_done">Eine Packung als geöffnet abgetrennt</string>
@@ -164,7 +163,6 @@
     <string name="stock_filter_all_levels">Alle Ebenen</string>
     <string name="stock_filter_shelf">Fach</string>
     <string name="stock_filter_all_shelves">Alle Fächer</string>
-    <string name="stock_add_manual">Produkt manuell anlegen</string>
     <string name="stock_more_actions">Weitere Aktionen</string>
     <string name="expiry_label">Ablauf: %1$s</string>
     <string name="expiry_none">Kein Ablaufdatum</string>
@@ -364,8 +362,12 @@
     <string name="add_manual_title">Produkt manuell anlegen</string>
     <string name="edit_entry_title">Eintrag bearbeiten</string>
     <string name="edit_product_title">Produkt bearbeiten</string>
-    <string name="section_product">Produkt</string>
     <string name="section_stock">Bestandsdaten</string>
+    <string name="form_more_title">Weitere Angaben</string>
+    <string name="form_more_hint">Marke, Kategorie, Packungsgröße, Barcode, Mindestbestand …</string>
+    <string name="form_more_hint_entry">Ebene, Fach, Menge-Art, Notiz</string>
+    <string name="form_min_stock_value">Mindestbestand %1$s</string>
+    <string name="form_image_change">Produktbild ändern</string>
     <string name="field_name">Name</string>
     <string name="field_brand">Marke</string>
     <string name="field_category">Kategorie</string>

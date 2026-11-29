@@ -36,12 +36,10 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import de.frelina.vorrat.ui.components.GlassCard
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,6 +78,22 @@ import de.frelina.vorrat.ui.components.ErrorSupportingText
 import de.frelina.vorrat.ui.components.NumberField
 import de.frelina.vorrat.ui.components.ProductImage
 import de.frelina.vorrat.ui.components.SelectField
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.AddAPhoto
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -109,6 +123,21 @@ fun StockFormScreen(
         FormMode.EDIT_PRODUCT -> R.string.edit_product_title
     }
 
+    val editableProduct = state.mode == FormMode.NEW_PRODUCT || state.mode == FormMode.EDIT_PRODUCT
+    val showProductExtras = editableProduct && !state.frozenMode
+    val showEntry = state.mode != FormMode.EDIT_PRODUCT
+    // "Weitere Angaben": beim Neuanlegen zu; beim Bearbeiten offen, wenn dort Werte stehen. Fehler öffnen sie immer.
+    var extrasOpen by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val extrasSummary = extrasSummary(state, showProductExtras, showEntry, units)
+    val extrasError = (showProductExtras && state.product.hasExtraError()) || (showEntry && state.entry.hasExtraError())
+    LaunchedEffect(state.loading) {
+        if (!state.loading && extrasOpen == null) {
+            val editing = state.mode != FormMode.NEW_PRODUCT || viewModel.draftMode
+            extrasOpen = editing && extrasSummary.isNotEmpty()
+        }
+    }
+    LaunchedEffect(extrasError) { if (extrasError) extrasOpen = true }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -117,6 +146,26 @@ fun StockFormScreen(
                     GlassIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onDone, Modifier.padding(start = 8.dp))
                 },
             )
+        },
+        bottomBar = {
+            if (!state.loading) {
+                // Fester Speichern-Knopf unten auf leichtem Verlauf (bleibt über der Tastatur).
+                val bar = VorratTheme.colors.bar
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to bar, 1f to bar))
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
+                ) {
+                    Button(
+                        onClick = viewModel::save,
+                        enabled = !state.saving,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) { Text(stringResource(R.string.action_save)) }
+                }
+            }
         },
     ) { padding ->
         if (state.loading) {
@@ -133,16 +182,13 @@ fun StockFormScreen(
             Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             LookupHints(state)
 
-            val editableProduct = state.mode == FormMode.NEW_PRODUCT || state.mode == FormMode.EDIT_PRODUCT
             if (editableProduct && state.frozenMode) {
-                SectionTitle(R.string.section_product)
                 AutocompleteField(
                     value = state.product.name,
                     onValueChange = { v -> viewModel.updateProduct { it.copy(name = v, nameError = null) } },
@@ -155,11 +201,8 @@ fun StockFormScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else if (editableProduct) {
-                SectionTitle(R.string.section_product)
-                ProductFormSection(
+                ProductHeader(
                     form = state.product,
-                    units = units,
-                    categories = categories,
                     imageError = state.imageError,
                     onChange = viewModel::updateProduct,
                     onImagePicked = viewModel::onImagePicked,
@@ -168,22 +211,20 @@ fun StockFormScreen(
             } else {
                 state.existingProduct?.let { p ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ProductImage(p.imagePath, size = 56.dp)
+                        ProductImage(p.imagePath, size = 56.dp, name = p.name)
                         Column {
                             Text(p.name, style = MaterialTheme.typography.titleMedium)
-                            p.brand?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            p.brand?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = VorratTheme.colors.textSecondary) }
                         }
                     }
                 }
             }
 
-            if (state.mode != FormMode.EDIT_PRODUCT) {
-                if (editableProduct) HorizontalDivider()
+            if (showEntry) {
                 SectionTitle(R.string.section_stock)
-                EntryFormSection(
+                StockFields(
                     form = state.entry,
                     locations = locations,
-                    types = types,
                     onChange = viewModel::updateEntry,
                     onCreateLocation = viewModel::createLocation,
                     onSetFrozen = viewModel::setFrozen,
@@ -193,11 +234,24 @@ fun StockFormScreen(
                 )
             }
 
-            Button(
-                onClick = viewModel::save,
-                enabled = !state.saving,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) { Text(stringResource(R.string.action_save)) }
+            if (showProductExtras || showEntry) {
+                ExtrasCard(
+                    expanded = extrasOpen == true || extrasError,
+                    onToggle = { extrasOpen = extrasOpen != true },
+                    subtitle = when {
+                        extrasSummary.isNotEmpty() -> extrasSummary
+                        showProductExtras -> stringResource(R.string.form_more_hint)
+                        else -> stringResource(R.string.form_more_hint_entry)
+                    },
+                ) {
+                    if (showProductExtras) {
+                        ProductExtraFields(form = state.product, units = units, categories = categories, onChange = viewModel::updateProduct)
+                    }
+                    if (showEntry) {
+                        EntryExtraFields(form = state.entry, locations = locations, types = types, onChange = viewModel::updateEntry)
+                    }
+                }
+            }
         }
     }
 
@@ -248,11 +302,38 @@ private fun LookupHints(state: StockFormState) {
     }
 }
 
+private fun ProductForm.hasExtraError() = packageSizeError != null || minStockError != null || barcodeDuplicate
+
+private fun EntryForm.hasExtraError() = levelError != null || shelfError != null || quantityTypeMissing
+
+/** Kurzfassung der ausgefüllten Felder in "Weitere Angaben" (leer = nichts eingetragen). */
 @Composable
-fun ProductFormSection(
+private fun extrasSummary(state: StockFormState, product: Boolean, entry: Boolean, units: List<UnitEntity>): String {
+    val parts = mutableListOf<String>()
+    if (product) {
+        val p = state.product
+        p.brand.takeIf { it.isNotBlank() }?.let(parts::add)
+        p.category.takeIf { it.isNotBlank() }?.let(parts::add)
+        p.packageSize.takeIf { it.isNotBlank() }?.let { size ->
+            val unit = units.firstOrNull { it.id == p.unitId }?.symbol.orEmpty()
+            parts += "$size $unit".trim()
+        }
+        p.barcode.takeIf { it.isNotBlank() }?.let(parts::add)
+        p.minStock.takeIf { it.isNotBlank() }?.let { parts += stringResource(R.string.form_min_stock_value, it) }
+    }
+    if (entry) {
+        val e = state.entry
+        e.level.trim().toIntOrNull()?.let { parts += stringResource(R.string.level_label, it) }
+        e.shelf.trim().toIntOrNull()?.let { parts += stringResource(R.string.shelf_label, it) }
+        e.note.takeIf { it.isNotBlank() }?.let { parts += it.trim().lines().first() }
+    }
+    return parts.joinToString(" · ")
+}
+
+/** Bild-Kachel (Tippen: Foto aufnehmen, Galerie, entfernen) neben dem Namensfeld. */
+@Composable
+private fun ProductHeader(
     form: ProductForm,
-    units: List<UnitEntity>,
-    categories: List<String>,
     imageError: Boolean,
     onChange: ((ProductForm) -> ProductForm) -> Unit,
     onImagePicked: (Uri) -> Unit,
@@ -260,65 +341,138 @@ fun ProductFormSection(
 ) {
     val context = LocalContext.current
     var cameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var imageMenu by remember { mutableStateOf(false) }
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (ok) cameraUri?.let(onImagePicked)
     }
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(onImagePicked)
     }
-
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ProductImage(form.imagePath, size = 96.dp)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedButton(onClick = {
-                val dir = File(context.cacheDir, "camera").apply { mkdirs() }
-                val file = File(dir, "photo_${System.currentTimeMillis()}.jpg")
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                cameraUri = uri
-                takePicture.launch(uri)
-            }) {
-                Icon(Icons.Outlined.PhotoCamera, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.image_take_photo))
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box {
+            val shape = RoundedCornerShape(16.dp)
+            Box(
+                Modifier
+                    .padding(top = 4.dp)
+                    .size(64.dp)
+                    .clip(shape)
+                    .background(VorratTheme.colors.glass)
+                    .border(1.dp, VorratTheme.colors.glassBorder, shape)
+                    .clickable(onClickLabel = stringResource(R.string.form_image_change)) { imageMenu = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (form.imagePath != null) {
+                    ProductImage(form.imagePath, size = 64.dp)
+                } else {
+                    Icon(
+                        Icons.Outlined.AddAPhoto,
+                        contentDescription = stringResource(R.string.form_image_change),
+                        tint = VorratTheme.colors.textSecondary,
+                    )
+                }
             }
-            OutlinedButton(onClick = {
-                pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }) {
-                Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.image_pick_gallery))
-            }
-            if (form.imagePath != null) {
-                TextButton(onClick = onRemoveImage) {
-                    Icon(Icons.Outlined.Delete, contentDescription = null)
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.image_remove))
+            DropdownMenu(expanded = imageMenu, onDismissRequest = { imageMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.image_take_photo)) },
+                    leadingIcon = { Icon(Icons.Outlined.PhotoCamera, contentDescription = null) },
+                    onClick = {
+                        imageMenu = false
+                        val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+                        val file = File(dir, "photo_${System.currentTimeMillis()}.jpg")
+                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                        cameraUri = uri
+                        takePicture.launch(uri)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.image_pick_gallery)) },
+                    leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, contentDescription = null) },
+                    onClick = {
+                        imageMenu = false
+                        pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                )
+                if (form.imagePath != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.image_remove)) },
+                        leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+                        onClick = { imageMenu = false; onRemoveImage() },
+                    )
                 }
             }
         }
+        OutlinedTextField(
+            value = form.name,
+            onValueChange = { v -> onChange { it.copy(name = v, nameError = null) } },
+            label = { Text(stringResource(R.string.field_name)) },
+            singleLine = true,
+            isError = form.nameError != null,
+            supportingText = form.nameError?.let { { ErrorSupportingText(it) } },
+            modifier = Modifier.weight(1f),
+        )
     }
     if (imageError) Text(stringResource(R.string.image_error), color = MaterialTheme.colorScheme.error)
+}
 
-    OutlinedTextField(
-        value = form.name,
-        onValueChange = { v -> onChange { it.copy(name = v, nameError = null) } },
-        label = { Text(stringResource(R.string.field_name)) },
-        singleLine = true,
-        isError = form.nameError != null,
-        supportingText = form.nameError?.let { { ErrorSupportingText(it) } },
-        modifier = Modifier.fillMaxWidth(),
-    )
+/** Aufklappbare Glas-Karte mit Titel und grauem Untertitel. */
+@Composable
+private fun ExtrasCard(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    subtitle: String,
+    content: @Composable () -> Unit,
+) {
+    GlassCard(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.form_more_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = VorratTheme.colors.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = null,
+                tint = VorratTheme.colors.textSecondary,
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) { content() }
+        }
+    }
+}
+
+@Composable
+private fun ProductExtraFields(
+    form: ProductForm,
+    units: List<UnitEntity>,
+    categories: List<String>,
+    onChange: ((ProductForm) -> ProductForm) -> Unit,
+) {
     OutlinedTextField(
         value = form.brand,
         onValueChange = { v -> onChange { it.copy(brand = v) } },
-        label = { Text(stringResource(R.string.field_brand) + " (" + stringResource(R.string.optional) + ")") },
+        label = { Text(stringResource(R.string.field_brand)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
     AutocompleteField(
         value = form.category,
         onValueChange = { v -> onChange { it.copy(category = v) } },
-        label = stringResource(R.string.field_category) + " (" + stringResource(R.string.optional) + ")",
+        label = stringResource(R.string.field_category),
         suggestions = categories,
         supportingText = { Text(stringResource(R.string.field_category_help)) },
         modifier = Modifier.fillMaxWidth(),
@@ -345,7 +499,7 @@ fun ProductFormSection(
     OutlinedTextField(
         value = form.barcode,
         onValueChange = { v -> onChange { it.copy(barcode = v.filter(Char::isLetterOrDigit), barcodeDuplicate = false) } },
-        label = { Text(stringResource(R.string.field_barcode) + " (" + stringResource(R.string.optional) + ")") },
+        label = { Text(stringResource(R.string.field_barcode)) },
         singleLine = true,
         isError = form.barcodeDuplicate,
         supportingText = if (form.barcodeDuplicate) {
@@ -361,7 +515,7 @@ fun ProductFormSection(
     NumberField(
         value = form.minStock,
         onValueChange = { v -> onChange { it.copy(minStock = v.filter(Char::isDigit).take(3), minStockError = null) } },
-        label = stringResource(R.string.field_min_stock) + " (" + stringResource(R.string.optional) + ")",
+        label = stringResource(R.string.field_min_stock),
         error = form.minStockError,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -390,11 +544,11 @@ fun ProductFormSection(
     )
 }
 
+/** Abschnitt "Bestand": Anzahl, Ort, Ablaufdatum, Eingefroren (mit Datum und NFC-Chip). */
 @Composable
-fun EntryFormSection(
+private fun StockFields(
     form: EntryForm,
     locations: List<LocationEntity>,
-    types: List<QuantityTypeEntity>,
     onChange: ((EntryForm) -> EntryForm) -> Unit,
     onCreateLocation: suspend (String) -> SaveResult,
     onSetFrozen: (Boolean) -> Unit,
@@ -404,6 +558,35 @@ fun EntryFormSection(
 ) {
     var newLocationDialog by remember { mutableStateOf(false) }
     var nfcDialog by remember { mutableStateOf(false) }
+
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalIconButton(
+            onClick = {
+                onChange {
+                    val n = (it.quantity.toIntOrNull() ?: 1) - 1
+                    it.copy(quantity = n.coerceAtLeast(1).toString(), quantityError = null)
+                }
+            },
+            modifier = Modifier.size(48.dp),
+        ) { Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.action_decrease)) }
+        NumberField(
+            value = form.quantity,
+            onValueChange = { v -> onChange { it.copy(quantity = v, quantityError = null) } },
+            label = stringResource(R.string.field_quantity),
+            error = form.quantityError,
+            textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
+            modifier = Modifier.weight(1f),
+        )
+        FilledTonalIconButton(
+            onClick = {
+                onChange {
+                    val n = (it.quantity.toIntOrNull() ?: 0) + 1
+                    it.copy(quantity = n.coerceAtLeast(1).toString(), quantityError = null)
+                }
+            },
+            modifier = Modifier.size(48.dp),
+        ) { Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.action_increase)) }
+    }
 
     if (locations.isEmpty()) {
         Text(stringResource(R.string.add_no_locations), style = MaterialTheme.typography.bodyMedium)
@@ -439,25 +622,14 @@ fun EntryFormSection(
             Icon(Icons.Outlined.AddLocationAlt, contentDescription = stringResource(R.string.add_new_location))
         }
     }
-    val location = locations.firstOrNull { it.id == form.locationId }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SlotField(
-            value = form.level,
-            count = location?.levels,
-            onValueChange = { v -> onChange { it.copy(level = v, levelError = null) } },
-            label = stringResource(R.string.field_level) + " (" + stringResource(R.string.optional) + ")",
-            error = form.levelError,
-            modifier = Modifier.weight(1f),
-        )
-        SlotField(
-            value = form.shelf,
-            count = location?.shelves,
-            onValueChange = { v -> onChange { it.copy(shelf = v, shelfError = null) } },
-            label = stringResource(R.string.field_shelf) + " (" + stringResource(R.string.optional) + ")",
-            error = form.shelfError,
-            modifier = Modifier.weight(1f),
-        )
-    }
+    DateField(
+        value = form.expiry,
+        onValueChange = { v -> onChange { it.copy(expiry = v, expiryError = null) } },
+        label = stringResource(R.string.field_expiry),
+        error = form.expiryError,
+        modifier = Modifier.fillMaxWidth(),
+        scanEnabled = true,
+    )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(Icons.Outlined.AcUnit, contentDescription = null)
         Column(Modifier.weight(1f)) {
@@ -500,40 +672,43 @@ fun EntryFormSection(
             onWritten = { tagId -> nfcDialog = false; onNfcWritten(tagId) },
         )
     }
-    DateField(
-        value = form.expiry,
-        onValueChange = { v -> onChange { it.copy(expiry = v, expiryError = null) } },
-        label = stringResource(R.string.field_expiry),
-        error = form.expiryError,
-        modifier = Modifier.fillMaxWidth(),
-        scanEnabled = true,
-    )
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalIconButton(
-            onClick = {
-                onChange {
-                    val n = (it.quantity.toIntOrNull() ?: 1) - 1
-                    it.copy(quantity = n.coerceAtLeast(1).toString(), quantityError = null)
-                }
-            },
-            modifier = Modifier.size(48.dp),
-        ) { Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.action_decrease)) }
-        NumberField(
-            value = form.quantity,
-            onValueChange = { v -> onChange { it.copy(quantity = v, quantityError = null) } },
-            label = stringResource(R.string.field_quantity),
-            error = form.quantityError,
+    if (newLocationDialog) {
+        NameDialog(
+            title = stringResource(R.string.locations_new),
+            label = stringResource(R.string.locations_name),
+            initial = "",
+            onDismiss = { newLocationDialog = false },
+            onConfirm = onCreateLocation,
+        )
+    }
+}
+
+/** Optionale Angaben zum Eintrag: Ebene/Fach, Menge-Art, Notiz. */
+@Composable
+private fun EntryExtraFields(
+    form: EntryForm,
+    locations: List<LocationEntity>,
+    types: List<QuantityTypeEntity>,
+    onChange: ((EntryForm) -> EntryForm) -> Unit,
+) {
+    val location = locations.firstOrNull { it.id == form.locationId }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SlotField(
+            value = form.level,
+            count = location?.levels,
+            onValueChange = { v -> onChange { it.copy(level = v, levelError = null) } },
+            label = stringResource(R.string.field_level),
+            error = form.levelError,
             modifier = Modifier.weight(1f),
         )
-        FilledTonalIconButton(
-            onClick = {
-                onChange {
-                    val n = (it.quantity.toIntOrNull() ?: 0) + 1
-                    it.copy(quantity = n.coerceAtLeast(1).toString(), quantityError = null)
-                }
-            },
-            modifier = Modifier.size(48.dp),
-        ) { Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.action_increase)) }
+        SlotField(
+            value = form.shelf,
+            count = location?.shelves,
+            onValueChange = { v -> onChange { it.copy(shelf = v, shelfError = null) } },
+            label = stringResource(R.string.field_shelf),
+            error = form.shelfError,
+            modifier = Modifier.weight(1f),
+        )
     }
     SelectField(
         label = stringResource(R.string.field_quantity_type),
@@ -552,19 +727,9 @@ fun EntryFormSection(
     OutlinedTextField(
         value = form.note,
         onValueChange = { v -> onChange { it.copy(note = v) } },
-        label = { Text(stringResource(R.string.field_note) + " (" + stringResource(R.string.optional) + ")") },
+        label = { Text(stringResource(R.string.field_note)) },
         modifier = Modifier.fillMaxWidth(),
     )
-
-    if (newLocationDialog) {
-        NameDialog(
-            title = stringResource(R.string.locations_new),
-            label = stringResource(R.string.locations_name),
-            initial = "",
-            onDismiss = { newLocationDialog = false },
-            onConfirm = onCreateLocation,
-        )
-    }
 }
 
 /**
