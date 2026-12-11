@@ -53,6 +53,12 @@ class SettingsViewModel @Inject constructor(
 
     fun setMyName(name: String) = viewModelScope.launch { settings.setMyName(name) }
 
+    /** Claude-API-Key für Rezeptfotos (leer = aus). */
+    val claudeApiKey: StateFlow<String> =
+        settings.claudeApiKey.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    fun setClaudeApiKey(key: String) = viewModelScope.launch { settings.setClaudeApiKey(key) }
+
     fun setNotifyWhenEmpty(enabled: Boolean) = viewModelScope.launch { settings.setNotifyWhenEmpty(enabled) }
 
     fun setReceiveNotices(enabled: Boolean) = viewModelScope.launch {

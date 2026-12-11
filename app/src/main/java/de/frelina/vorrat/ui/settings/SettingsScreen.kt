@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.RemoveShoppingCart
 import androidx.compose.material.icons.outlined.Download
@@ -126,6 +127,8 @@ fun SettingsScreen(
     val memberCount by viewModel.memberCount.collectAsStateWithLifecycle()
     val householdSettings by viewModel.householdSettings.collectAsStateWithLifecycle()
     var nameDialog by remember { mutableStateOf(false) }
+    val claudeApiKey by viewModel.claudeApiKey.collectAsStateWithLifecycle()
+    var claudeDialog by remember { mutableStateOf(false) }
 
     var allowed by remember { mutableStateOf(notificationsAllowed(context)) }
     var requestedOnce by remember { mutableStateOf(false) }
@@ -260,6 +263,54 @@ fun SettingsScreen(
                 NavItem(Icons.Outlined.CalendarMonth, R.string.mealplan_title, R.string.settings_mealplan_summary, onOpenMealPlan)
                 RowDivider()
                 NavItem(Icons.AutoMirrored.Outlined.ViewList, R.string.departments_title, R.string.settings_departments_summary, onOpenDepartments)
+                RowDivider()
+                ListItem(
+                    colors = itemColors,
+                    leadingContent = { RowIcon(Icons.Outlined.DocumentScanner) },
+                    headlineContent = { Text(stringResource(R.string.settings_claude)) },
+                    supportingContent = {
+                        Text(stringResource(if (claudeApiKey.isEmpty()) R.string.settings_claude_off else R.string.settings_claude_on))
+                    },
+                    modifier = Modifier.clickable { claudeDialog = true },
+                )
+            }
+            if (claudeDialog) {
+                var key by rememberSaveable { mutableStateOf(claudeApiKey) }
+                AlertDialog(
+                    onDismissRequest = { claudeDialog = false },
+                    title = { Text(stringResource(R.string.settings_claude)) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.settings_claude_hint), style = MaterialTheme.typography.bodyMedium)
+                            OutlinedTextField(
+                                value = key,
+                                onValueChange = { key = it.trim().take(300) },
+                                singleLine = true,
+                                label = { Text(stringResource(R.string.settings_claude_key)) },
+                                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+                                    autoCorrectEnabled = false,
+                                ),
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { viewModel.setClaudeApiKey(key); claudeDialog = false }) {
+                            Text(stringResource(R.string.action_save))
+                        }
+                    },
+                    dismissButton = {
+                        Row {
+                            if (claudeApiKey.isNotEmpty()) {
+                                TextButton(onClick = { viewModel.setClaudeApiKey(""); claudeDialog = false }) {
+                                    Text(stringResource(R.string.settings_claude_remove))
+                                }
+                            }
+                            TextButton(onClick = { claudeDialog = false }) { Text(stringResource(R.string.action_cancel)) }
+                        }
+                    },
+                )
             }
 
             // ---------------- Stammdaten

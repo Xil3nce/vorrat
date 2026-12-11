@@ -779,6 +779,20 @@ Neue Anzahl: %1$d + %2$d = %3$d</string>
     <string name="recipe_scan_loading">Text wird erkannt …</string>
     <string name="recipe_scan_no_text">Auf dem Foto wurde kein Rezepttext erkannt.</string>
     <string name="recipe_scan_failed">Das Foto konnte nicht gelesen werden.</string>
+    <string name="recipe_scan_text_claude">Fotografiere ein gedrucktes oder handgeschriebenes Rezept – Claude liest es aus und füllt das Formular. Das Foto wird dafür verkleinert an Anthropic geschickt (eigener API-Key, ca. 2–3 Cent pro Rezept).
+
+Mehrere Seiten kannst du in der Galerie zusammen auswählen. Ohne Internet wird der Text auf dem Handy erkannt.</string>
+    <string name="recipe_scan_loading_claude">Claude liest das Rezept …</string>
+    <string name="recipe_scan_claude_invalid_key">Der Claude-API-Key wurde abgelehnt – bitte in den Einstellungen prüfen.</string>
+    <string name="recipe_scan_claude_no_credit">Das Guthaben für Claude ist aufgebraucht – bitte in der Anthropic Console aufladen.</string>
+    <string name="recipe_scan_claude_failed">Claude war gerade nicht erreichbar.</string>
+    <string name="recipe_scan_fallback_done">%1$s Der Text wurde stattdessen auf dem Handy erkannt – bitte genau prüfen.</string>
+    <string name="settings_claude">Rezeptfotos mit Claude lesen</string>
+    <string name="settings_claude_on">An – Fotos werden an Claude geschickt</string>
+    <string name="settings_claude_off">Aus – Texterkennung auf dem Handy</string>
+    <string name="settings_claude_hint">Mit einem eigenen API-Key aus der Anthropic Console (console.anthropic.com → API Keys) liest Claude Rezeptfotos deutlich genauer, auch Handschrift und Kochbuchseiten. Abgerechnet wird über das Guthaben dort (ca. 2–3 Cent pro Rezept), nicht über ein Claude-Abo. Der Key bleibt nur auf diesem Handy.</string>
+    <string name="settings_claude_key">API-Key</string>
+    <string name="settings_claude_remove">Entfernen</string>
     <string name="recipe_scan_camera_denied">Ohne Kamerazugriff kannst du ein Foto aus der Galerie wählen.</string>
     <string name="recipe_remove_ingredient">Zutat entfernen</string>
     <string name="recipe_field_steps">Zubereitung</string>

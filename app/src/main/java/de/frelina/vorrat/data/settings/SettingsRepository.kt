@@ -87,6 +87,19 @@ class SettingsRepository @Inject constructor(
         if (shelf == null) it.remove(SCAN_SHELF) else it[SCAN_SHELF] = shelf
     }
 
+    /**
+     * API-Key für das Auslesen von Rezeptfotos mit Claude (nur auf diesem Gerät, nie synchronisiert oder im Backup);
+     * leer = aus, dann liest die Texterkennung auf dem Handy.
+     */
+    val claudeApiKey: Flow<String> = dataStore.data.map { p -> p[CLAUDE_API_KEY].orEmpty() }
+
+    suspend fun currentClaudeApiKey(): String = claudeApiKey.first()
+
+    suspend fun setClaudeApiKey(key: String) = dataStore.edit {
+        val clean = key.trim()
+        if (clean.isEmpty()) it.remove(CLAUDE_API_KEY) else it[CLAUDE_API_KEY] = clean
+    }
+
     suspend fun setMyName(name: String) = dataStore.edit { it[MY_NAME] = name.trim().take(40) }
 
     suspend fun setNotifyWhenEmpty(enabled: Boolean) = dataStore.edit { it[NOTIFY_EMPTY] = enabled }
@@ -127,5 +140,6 @@ class SettingsRepository @Inject constructor(
         val SCAN_LEVEL = intPreferencesKey("scan_purchase_level")
         val SCAN_SHELF = intPreferencesKey("scan_purchase_shelf")
         val SHOPPING_BY_DEPARTMENT = booleanPreferencesKey("shopping_by_department")
+        val CLAUDE_API_KEY = androidx.datastore.preferences.core.stringPreferencesKey("claude_api_key")
     }
 }

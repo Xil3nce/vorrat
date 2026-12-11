@@ -9,11 +9,14 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import de.frelina.vorrat.R
+import de.frelina.vorrat.data.ai.ClaudeRecipeReader
+import de.frelina.vorrat.data.ai.ClaudeRecipeResult
 import de.frelina.vorrat.data.chefkoch.ChefkochResult
 import de.frelina.vorrat.data.chefkoch.ChefkochSource
 import de.frelina.vorrat.data.image.ImageStore
 import de.frelina.vorrat.data.ocr.RecipeTextRecognizer
 import de.frelina.vorrat.data.repo.RecipeRepository
+import de.frelina.vorrat.data.settings.SettingsRepository
 import de.frelina.vorrat.domain.ChefkochLink
 import de.frelina.vorrat.domain.IngredientMatcher
 import de.frelina.vorrat.domain.Recipe
@@ -63,6 +66,10 @@ data class EditRecipeState(
     val importing: Boolean = false,
     /** Text eines Rezeptfotos wird gerade erkannt. */
     val scanning: Boolean = false,
+    /** Das Foto liest gerade Claude (statt der Texterkennung auf dem Handy). */
+    val scanningWithClaude: Boolean = false,
+    /** Ein Claude-API-Key ist eingetragen: Fotos werden an Claude geschickt. */
+    val claudeEnabled: Boolean = false,
     /** Foto (Dateiname im Bildordner). */
     val imagePath: String? = null,
     val imageError: Boolean = false,
@@ -76,6 +83,8 @@ class EditRecipeViewModel @Inject constructor(
     private val chefkoch: ChefkochSource,
     private val imageStore: ImageStore,
     private val textRecognizer: RecipeTextRecognizer,
+    private val claudeReader: ClaudeRecipeReader,
+    private val settings: SettingsRepository,
     @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -93,6 +102,9 @@ class EditRecipeViewModel @Inject constructor(
         viewModelScope.launch {
             load()
             route.importText?.let { importFrom(it) }
+        }
+        viewModelScope.launch {
+            settings.claudeApiKey.collect { key -> _state.update { it.copy(claudeEnabled = key.isNotEmpty()) } }
         }
     }
 
@@ -126,26 +138,64 @@ class EditRecipeViewModel @Inject constructor(
 
     /**
      * Liest ein fotografiertes Rezept (gedruckt oder handgeschrieben; mehrere Fotos = mehrere Seiten) und füllt
-     * das Formular damit. Die Texterkennung läuft nur auf dem Gerät. [temporary]: Kamerafotos danach löschen.
+     * das Formular damit. Mit Claude-API-Key liest Claude die Fotos; ohne Key oder wenn Claude nicht antwortet,
+     * läuft die Texterkennung auf dem Gerät. [temporary]: Kamerafotos danach löschen.
      */
     fun importFromPhotos(uris: List<Uri>, temporary: Boolean = false) {
         if (uris.isEmpty() || _state.value.importing || _state.value.scanning) return
         _state.update { it.copy(scanning = true) }
         viewModelScope.launch {
-            val pages = uris.map { textRecognizer.read(it) }
-            if (temporary) uris.forEach { textRecognizer.discard(it) }
-            val recipe = RecipeTextParser.parse(pages.filterNotNull().joinToString("\n\n") { RecipeTextLayout.toText(it) })
-            when {
-                pages.all { it == null } ->
-                    messages.show(UiMessage(R.string.recipe_scan_failed, tone = MessageTone.ERROR))
-                recipe.title.isBlank() && recipe.ingredients.isEmpty() && recipe.steps.isEmpty() ->
-                    messages.show(UiMessage(R.string.recipe_scan_no_text, tone = MessageTone.ERROR))
-                else -> {
-                    fill(recipe, editingExisting = false)
-                    messages.show(UiMessage(R.string.recipe_import_done))
+            try {
+                val key = settings.currentClaudeApiKey()
+                // Grund, warum statt Claude die Texterkennung auf dem Handy gelesen hat (null = nicht versucht).
+                var fallback: Int? = null
+                if (key.isNotEmpty()) {
+                    _state.update { it.copy(scanningWithClaude = true) }
+                    val result = claudeReader.read(key, uris)
+                    _state.update { it.copy(scanningWithClaude = false) }
+                    when (result) {
+                        is ClaudeRecipeResult.Ok -> {
+                            fill(result.recipe, editingExisting = false)
+                            messages.show(UiMessage(R.string.recipe_import_done))
+                            return@launch
+                        }
+                        ClaudeRecipeResult.NoRecipe -> {
+                            messages.show(UiMessage(R.string.recipe_scan_no_text, tone = MessageTone.ERROR))
+                            return@launch
+                        }
+                        ClaudeRecipeResult.InvalidKey -> fallback = R.string.recipe_scan_claude_invalid_key
+                        ClaudeRecipeResult.NoCredit -> fallback = R.string.recipe_scan_claude_no_credit
+                        ClaudeRecipeResult.NoNetwork, ClaudeRecipeResult.Failed -> fallback = R.string.recipe_scan_claude_failed
+                    }
                 }
+                readOnDevice(uris, fallback)
+            } finally {
+                if (temporary) uris.forEach { textRecognizer.discard(it) }
+                _state.update { it.copy(scanning = false, scanningWithClaude = false) }
             }
-            _state.update { it.copy(scanning = false) }
+        }
+    }
+
+    private suspend fun readOnDevice(uris: List<Uri>, fallback: Int?) {
+        val pages = uris.map { textRecognizer.read(it) }
+        val recipe = RecipeTextParser.parse(pages.filterNotNull().joinToString("\n\n") { RecipeTextLayout.toText(it) })
+        // Ein Key- oder Guthabenproblem ist wichtiger als der Fehler der Texterkennung.
+        val keyProblem = fallback?.takeIf { it != R.string.recipe_scan_claude_failed }
+        when {
+            pages.all { it == null } ->
+                messages.show(UiMessage(keyProblem ?: R.string.recipe_scan_failed, tone = MessageTone.ERROR))
+            recipe.title.isBlank() && recipe.ingredients.isEmpty() && recipe.steps.isEmpty() ->
+                messages.show(UiMessage(keyProblem ?: R.string.recipe_scan_no_text, tone = MessageTone.ERROR))
+            else -> {
+                fill(recipe, editingExisting = false)
+                messages.show(
+                    if (fallback == null) {
+                        UiMessage(R.string.recipe_import_done)
+                    } else {
+                        UiMessage(R.string.recipe_scan_fallback_done, listOf(context.getString(fallback)), tone = MessageTone.INFO)
+                    },
+                )
+            }
         }
     }
 

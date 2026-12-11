@@ -112,6 +112,7 @@ fun EditRecipeScreen(
     ) { uris -> viewModel.importFromPhotos(uris.take(MAX_SCAN_PAGES)) }
     if (scanDialog) {
         RecipeScanDialog(
+            claude = state.claudeEnabled,
             onDismiss = { scanDialog = false },
             onCamera = {
                 scanDialog = false
@@ -165,7 +166,13 @@ fun EditRecipeScreen(
                 }
                 if (busy) {
                     Text(
-                        stringResource(if (state.scanning) R.string.recipe_scan_loading else R.string.recipe_import_loading),
+                        stringResource(
+                            when {
+                                state.scanningWithClaude -> R.string.recipe_scan_loading_claude
+                                state.scanning -> R.string.recipe_scan_loading
+                                else -> R.string.recipe_import_loading
+                            },
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -272,13 +279,13 @@ private const val MAX_SCAN_PAGES = 4
 
 /** Auswahl für "Rezept fotografieren": Kamera oder Galerie, mit Hinweisen für gute Erkennung. */
 @Composable
-private fun RecipeScanDialog(onDismiss: () -> Unit, onCamera: () -> Unit, onGallery: () -> Unit) {
+private fun RecipeScanDialog(claude: Boolean, onDismiss: () -> Unit, onCamera: () -> Unit, onGallery: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.recipe_scan_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.recipe_scan_text))
+                Text(stringResource(if (claude) R.string.recipe_scan_text_claude else R.string.recipe_scan_text))
                 OutlinedButton(onClick = onCamera, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.PhotoCamera, contentDescription = null)
                     Text(stringResource(R.string.image_take_photo), modifier = Modifier.padding(start = 8.dp))
