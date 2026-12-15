@@ -134,7 +134,10 @@ object RecipeTextParser {
     private val HOURS = Regex("""($NUM)\s*(?:std|stunden?|h)(?![a-zäöüß])""", RegexOption.IGNORE_CASE)
     private val MINUTES = Regex("""(\d{1,3})\s*(?:min|minuten?)(?![a-zäöüß])""", RegexOption.IGNORE_CASE)
     private val ACTIVE_TIME = Regex("""arbeits|zubereitungs|koch|back|gar""", RegexOption.IGNORE_CASE)
-    private val VEGETARIAN = Regex("""vegetarisch|vegan(?![a-zäöüß])""", RegexOption.IGNORE_CASE)
+    private val VEGETARIAN = Regex("""(?<!nicht )(?:vegetarisch|vegan(?![a-zäöüß]))""", RegexOption.IGNORE_CASE)
+
+    /** Markdown aus geteiltem Text (z. B. aus einem Chat): Fettdruck "**…**", "__…__", Überschriften "# …". */
+    private val MARKDOWN = Regex("""\*\*|__|^#{1,6}\s+""")
     private val COMMON_FRACTIONS = listOf("1/2" to "½", "1/4" to "¼", "3/4" to "¾", "1/3" to "⅓", "2/3" to "⅔")
 
     private enum class Section { INTRO, INGREDIENTS, STEPS }
@@ -230,7 +233,8 @@ object RecipeTextParser {
 
     private val WHITESPACE = Regex("""\s+""")
 
-    private fun clean(line: String): String = line.trim().replace(BULLET, "").replace(WHITESPACE, " ").trim()
+    private fun clean(line: String): String = line.trim().replace(MARKDOWN, "").replace(BULLET, "")
+        .replace(WHITESPACE, " ").trim().trimEnd('*').trim()
 
     private fun words(line: String): Int = line.split(' ').count { it.isNotEmpty() }
 
@@ -381,8 +385,17 @@ object RecipeTextParser {
     }
 
     /** "APFELKUCHEN" → "Apfelkuchen"; abschließenden Doppelpunkt entfernen. */
+    /** Angaben in Klammern hinter dem Titel, z. B. "Gyrossuppe (6 Portionen, vegetarisch)". */
+    private val TRAILING_PARENS = Regex("""\s*\(([^()]*)\)\s*$""")
+    private val DIET_WORD = Regex("""vegetar|vegan""", RegexOption.IGNORE_CASE)
+
     private fun tidyTitle(raw: String): String {
-        val title = raw.trim().trimEnd(':').trim()
+        var title = raw.trim().trimEnd(':').trim()
+        TRAILING_PARENS.find(title)?.let { m ->
+            val info = m.groupValues[1]
+            val isInfo = SERVINGS.any { it.containsMatchIn(info) } || hasTime(info) || DIET_WORD.containsMatchIn(info)
+            if (isInfo && m.range.first > 0) title = title.removeRange(m.range).trim()
+        }
         val letters = title.filter(Char::isLetter)
         if (letters.length < 4 || letters.any(Char::isLowerCase)) return title
         return title.lowercase().split(' ').joinToString(" ") { word -> word.replaceFirstChar(Char::uppercase) }

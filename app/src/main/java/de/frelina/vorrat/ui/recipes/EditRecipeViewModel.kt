@@ -109,16 +109,23 @@ class EditRecipeViewModel @Inject constructor(
     }
 
     /**
-     * Lädt ein Rezept von Chefkoch (Link oder geteilter Text mit Link) und füllt das Formular damit.
+     * Füllt das Formular aus eingefügtem oder geteiltem Text: enthält er einen Chefkoch-Link, wird das Rezept
+     * von Chefkoch geladen, sonst wird der Text selbst als Rezept gelesen (Titel, Zutaten, Zubereitung).
      * Gespeichert wird erst mit "Speichern" – vorher kann alles angepasst werden.
      */
     fun importFrom(text: String) {
+        if (_state.value.importing || _state.value.scanning) return
         val id = ChefkochLink.recipeId(text)
         if (id == null) {
-            messages.show(UiMessage(R.string.recipe_import_invalid_link, tone = MessageTone.ERROR))
+            val recipe = RecipeTextParser.parse(text)
+            if (recipe.title.isBlank() && recipe.ingredients.isEmpty() && recipe.steps.isEmpty()) {
+                messages.show(UiMessage(R.string.recipe_import_invalid_link, tone = MessageTone.ERROR))
+            } else {
+                fill(recipe, editingExisting = false)
+                messages.show(UiMessage(R.string.recipe_import_done))
+            }
             return
         }
-        if (_state.value.importing || _state.value.scanning) return
         _state.update { it.copy(importing = true) }
         viewModelScope.launch {
             when (val result = chefkoch.load(id)) {

@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
     /** NFC-Chip (vorrat://entry/…) gescannt, während die App nicht im Lese-Dialog war. */
     private val nfcTags = Channel<de.frelina.vorrat.nfc.NfcTagRead>(Channel.CONFLATED)
 
-    /** Per "Teilen" empfangener Text (z. B. Chefkoch-Link) → Rezept-Import. */
+    /** Per "Teilen" empfangener Text (Chefkoch-Link oder Rezepttext) → Rezept-Import. */
     private val sharedRecipes = Channel<String>(Channel.CONFLATED)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
         }
         de.frelina.vorrat.nfc.NfcTags.fromIntent(intent)?.let { nfcTags.trySend(it) }
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let { sharedRecipes.trySend(it.take(2000)) }
+            intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let { sharedRecipes.trySend(it.take(MAX_SHARED_TEXT)) }
             intent.removeExtra(Intent.EXTRA_TEXT)
         }
     }
@@ -114,5 +114,8 @@ class MainActivity : ComponentActivity() {
         const val OPEN_HISTORY = "history"
         const val OPEN_SCAN = "scan"
         const val ACTION_OPEN_SCAN = "de.frelina.vorrat.action.OPEN_SCAN"
+
+        /** Längster übernommener geteilter Text (reicht für ein ausführliches Rezept). */
+        const val MAX_SHARED_TEXT = 8000
     }
 }

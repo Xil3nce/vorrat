@@ -220,4 +220,37 @@ class RecipeTextImportTest {
         )
         assertEquals("2 EL\nZucker", RecipeTextLayout.toText(lines))
     }
+
+    @Test
+    fun `geteilter Text mit Markdown aus einem Chat`() {
+        val r = RecipeTextParser.parse(
+            """
+            **Gyrossuppe** (6 Portionen, nicht vegetarisch)
+
+            **Zutaten**
+            - 750 g küchenfertiges Gyrosfleisch
+            - 2–3 Stk. Zwiebeln
+            - 400 g Crème fine (Kochsahne)
+
+            **Zubereitung**
+
+            *Fleisch vorbereiten*
+            1. Fleisch anbraten.
+            2. Zugedeckt kühl stellen.
+            """.trimIndent(),
+        )
+        assertEquals("Gyrossuppe", r.title)
+        assertEquals(6, r.servings)
+        assertFalse(r.vegetarian)
+        assertEquals(listOf("750 g", "2–3 Stk.", "400 g"), r.ingredients.map { it.amount })
+        assertEquals("küchenfertiges Gyrosfleisch", r.ingredients[0].name)
+        assertTrue(r.steps.none { '*' in it })
+        assertTrue(r.steps.any { it.startsWith("Fleisch anbraten") })
+    }
+
+    @Test
+    fun `vegetarisch wird erkannt, nicht vegetarisch nicht`() {
+        assertTrue(RecipeTextParser.parse("Gemüsecurry\nvegetarisch\n1 Zwiebel").vegetarian)
+        assertFalse(RecipeTextParser.parse("Gulasch\nnicht vegetarisch\n1 Zwiebel").vegetarian)
+    }
 }

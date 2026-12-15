@@ -56,7 +56,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -277,6 +276,9 @@ fun EditRecipeScreen(
 /** Höchstzahl Fotos (Seiten) für ein Rezept aus der Galerie. */
 private const val MAX_SCAN_PAGES = 4
 
+/** Längster Text im Einfügen-Dialog (wie beim Teilen an Vorrat). */
+private const val MAX_IMPORT_TEXT = de.frelina.vorrat.MainActivity.MAX_SHARED_TEXT
+
 /** Auswahl für "Rezept fotografieren": Kamera oder Galerie, mit Hinweisen für gute Erkennung. */
 @Composable
 private fun RecipeScanDialog(claude: Boolean, onDismiss: () -> Unit, onCamera: () -> Unit, onGallery: () -> Unit) {
@@ -301,7 +303,7 @@ private fun RecipeScanDialog(claude: Boolean, onDismiss: () -> Unit, onCamera: (
     )
 }
 
-/** Dialog zum Einfügen eines Chefkoch-Links. */
+/** Dialog zum Einfügen eines Chefkoch-Links oder eines Rezepttextes. */
 @Composable
 private fun ChefkochImportDialog(onDismiss: () -> Unit, onImport: (String) -> Unit) {
     var link by rememberSaveable { mutableStateOf("") }
@@ -313,10 +315,10 @@ private fun ChefkochImportDialog(onDismiss: () -> Unit, onImport: (String) -> Un
                 Text(stringResource(R.string.recipe_import_text))
                 OutlinedTextField(
                     value = link,
-                    onValueChange = { link = it.take(2000) },
+                    onValueChange = { link = it.take(MAX_IMPORT_TEXT) },
                     label = { Text(stringResource(R.string.recipe_import_link)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    minLines = 2,
+                    maxLines = 8,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
