@@ -370,9 +370,9 @@ private fun OverviewCard(state: StockUiState, onFilter: (StockFilter) -> Unit, m
     val ok = (state.totalCount - state.expiredCount - state.soonCount).coerceAtLeast(0)
     GlassCard(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
         Row(
-            Modifier.padding(18.dp),
+            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SegmentRing(
                 segments = listOf(
@@ -380,11 +380,11 @@ private fun OverviewCard(state: StockUiState, onFilter: (StockFilter) -> Unit, m
                     state.soonCount.toFloat() / total to colors.warning,
                     ok.toFloat() / total to colors.accent,
                 ),
-                size = 104.dp,
-                stroke = 11.dp,
+                size = 56.dp,
+                stroke = 6.dp,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(state.totalCount.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(state.totalCount.toString(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(
                         pluralStringResource(R.plurals.stock_overview_entries, state.totalCount),
                         style = MaterialTheme.typography.labelSmall,
@@ -414,14 +414,14 @@ private fun OverviewCard(state: StockUiState, onFilter: (StockFilter) -> Unit, m
     }
 }
 
-/** Zeile der Übersicht: filtert beim Antippen; der aktive Filter ist hinterlegt. Mindestens 44 dp hoch (Daumen). */
+/** Zeile der Übersicht: filtert beim Antippen; der aktive Filter ist hinterlegt. Kompakt (26 dp), damit die Liste mehr Platz hat. */
 @Composable
 private fun OverviewLine(color: Color, text: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .heightIn(min = 26.dp)
+            .clip(RoundedCornerShape(8.dp))
             .background(if (selected) VorratTheme.colors.glassStrong else Color.Transparent)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 8.dp),
@@ -430,7 +430,7 @@ private fun OverviewLine(color: Color, text: String, selected: Boolean, onClick:
         Box(Modifier.size(10.dp).clip(CircleShape).background(color))
         Text(
             text,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = if (selected) FontWeight.SemiBold else null,
             modifier = Modifier.padding(start = 10.dp),
         )
