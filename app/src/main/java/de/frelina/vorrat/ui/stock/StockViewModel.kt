@@ -138,6 +138,11 @@ class StockViewModel @Inject constructor(
     fun setShelf(shelf: Int?) = controls.value.let { controls.value = it.copy(shelf = shelf) }
     fun setQuery(query: String) { queryText.value = query }
 
+    /** Leere Trefferliste: Status-, Orts-, Ebenen- und Fachfilter zurücksetzen (Sortierung bleibt). */
+    fun resetFilters() = controls.value.let {
+        controls.value = it.copy(filter = StockFilter.ALL, locationId = null, level = null, shelf = null)
+    }
+
     /** Wischen nach links: Eintrag löschen, mit Rückgängig. */
     fun delete(entryId: String) = viewModelScope.launch {
         val removed = stockRepository.deleteEntry(entryId) ?: return@launch

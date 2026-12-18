@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,11 +59,18 @@ fun expiryText(item: StockItem, today: LocalDate, leadDays: Int, mentionOpened: 
     } else {
         stringResource(R.string.expiry_label, Validation.formatDate(date))
     }
+    // Relativ statt nur "bald"/"abgelaufen": "in 3 Tagen", "morgen", "seit 2 Tagen abgelaufen".
+    val days = java.time.temporal.ChronoUnit.DAYS.between(today, date).toInt()
     val suffix = when (ExpiryLogic.status(date, today, leadDays)) {
-        ExpiryStatus.EXPIRED -> stringResource(R.string.expiry_expired)
-        ExpiryStatus.SOON ->
-            if (ExpiryLogic.isExpiringToday(date, today)) stringResource(R.string.expiry_today)
-            else stringResource(R.string.expiry_soon)
+        ExpiryStatus.EXPIRED ->
+            if (days < 0) pluralStringResource(R.plurals.expiry_expired_days, -days, -days)
+            else stringResource(R.string.expiry_expired)
+        ExpiryStatus.SOON -> when {
+            ExpiryLogic.isExpiringToday(date, today) -> stringResource(R.string.expiry_today)
+            days == 1 -> stringResource(R.string.expiry_tomorrow)
+            days > 1 -> pluralStringResource(R.plurals.expiry_in_days, days, days)
+            else -> stringResource(R.string.expiry_soon)
+        }
         else -> null
     }
     return if (suffix != null) "$base – $suffix" else base

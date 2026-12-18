@@ -8,8 +8,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
+import de.frelina.vorrat.ui.components.GlassBanner
 import de.frelina.vorrat.ui.components.GlassCard
 import de.frelina.vorrat.ui.components.GlassIconButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.semantics.Role
 import de.frelina.vorrat.ui.components.SegmentRing
 import de.frelina.vorrat.ui.theme.VorratTheme
 import de.frelina.vorrat.domain.StockQueries
@@ -50,11 +55,9 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.QrCodeScanner
@@ -70,11 +73,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -226,16 +227,26 @@ fun StockScreen(
                     }
                 } else if (state.items.isEmpty()) {
                     item(key = "empty") {
-                        Text(
-                            when {
-                                state.query.isNotBlank() -> stringResource(R.string.search_no_results, state.query.trim())
-                                else -> stringResource(R.string.stock_empty_filtered)
-                            },
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = VorratTheme.colors.textSecondary,
-                            modifier = Modifier.fillMaxWidth().padding(32.dp),
-                        )
+                        // Kein Treffer: Grund nennen und mit einem Tipp zurück zur vollen Liste.
+                        val searching = state.query.isNotBlank()
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                if (searching) stringResource(R.string.search_no_results, state.query.trim())
+                                else stringResource(R.string.stock_empty_filtered),
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = VorratTheme.colors.textSecondary,
+                            )
+                            OutlinedButton(onClick = {
+                                if (searching) viewModel.setQuery("") else viewModel.resetFilters()
+                            }) {
+                                Text(stringResource(if (searching) R.string.stock_clear_search else R.string.stock_reset_filters))
+                            }
+                        }
                     }
                 }
                 items(state.items, key = { it.entryId }) { item ->
@@ -383,32 +394,48 @@ private fun OverviewCard(state: StockUiState, onFilter: (StockFilter) -> Unit, m
                     )
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                OverviewLine(colors.accent, pluralStringResource(R.plurals.stock_overview_ok, ok, ok)) { onFilter(StockFilter.ALL) }
-                OverviewLine(colors.warning, pluralStringResource(R.plurals.stock_overview_soon, state.soonCount, state.soonCount)) {
-                    onFilter(StockFilter.SOON)
-                }
+            Column(Modifier.weight(1f)) {
+                OverviewLine(
+                    colors.accent,
+                    pluralStringResource(R.plurals.stock_overview_ok, ok, ok),
+                    // "Gut haltbar" ist kein eigener Filter: setzt auf "Alle" zurück und wird nie hinterlegt.
+                    selected = false,
+                ) { onFilter(StockFilter.ALL) }
+                OverviewLine(
+                    colors.warning,
+                    pluralStringResource(R.plurals.stock_overview_soon, state.soonCount, state.soonCount),
+                    selected = state.filter == StockFilter.SOON,
+                ) { onFilter(StockFilter.SOON) }
                 OverviewLine(
                     colors.danger,
                     pluralStringResource(R.plurals.stock_overview_expired, state.expiredCount, state.expiredCount),
+                    selected = state.filter == StockFilter.EXPIRED,
                 ) { onFilter(StockFilter.EXPIRED) }
             }
         }
     }
 }
 
+/** Zeile der Übersicht: filtert beim Antippen; der aktive Filter ist hinterlegt. Mindestens 44 dp hoch (Daumen). */
 @Composable
-private fun OverviewLine(color: Color, text: String, onClick: () -> Unit) {
+private fun OverviewLine(color: Color, text: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp, horizontal = 4.dp),
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) VorratTheme.colors.glassStrong else Color.Transparent)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(color))
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 10.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else null,
+            modifier = Modifier.padding(start = 10.dp),
+        )
     }
 }
 
@@ -579,7 +606,8 @@ private fun SwipeBackground(direction: SwipeToDismissBoxValue, deleteLabel: Stri
     val colors = MaterialTheme.colorScheme
     val (container, content) = when (direction) {
         SwipeToDismissBoxValue.EndToStart -> colors.errorContainer to colors.onErrorContainer
-        SwipeToDismissBoxValue.StartToEnd -> colors.secondaryContainer to colors.onSecondaryContainer
+        // Getöntes Glas statt weißer Fläche.
+        SwipeToDismissBoxValue.StartToEnd -> VorratTheme.colors.info.copy(alpha = 0.22f) to VorratTheme.colors.info
         SwipeToDismissBoxValue.Settled -> Color.Transparent to colors.onSurface
     }
     Row(
@@ -609,49 +637,25 @@ private fun SwipeBackground(direction: SwipeToDismissBoxValue, deleteLabel: Stri
 /** Hinweis auf Einträge ohne Ort (z. B. im Laden erfasst) mit Sprung zum Filter "Ohne Ort"; dezent in Warnfarbe. */
 @Composable
 private fun UnassignedBanner(count: Int, onShow: () -> Unit) {
-    val warning = VorratTheme.colors.warning
-    GlassCard(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = warning.copy(alpha = 0.10f), contentColor = MaterialTheme.colorScheme.onSurface),
-        border = BorderStroke(1.dp, warning.copy(alpha = 0.45f)),
-    ) {
-        Row(
-            Modifier.padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.Place, contentDescription = null, tint = warning)
-            Text(
-                pluralStringResource(R.plurals.stock_unassigned_banner, count, count),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-            )
-            TextButton(onClick = onShow) {
-                Text(stringResource(R.string.stock_unassigned_show), color = warning, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
+    GlassBanner(
+        icon = Icons.Outlined.Place,
+        text = pluralStringResource(R.plurals.stock_unassigned_banner, count, count),
+        actionLabel = stringResource(R.string.stock_unassigned_show),
+        onAction = onShow,
+        color = VorratTheme.colors.warning,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
 }
 
-/** Hinweis auf bald ablaufende Produkte mit Sprung zu den Rezeptvorschlägen. */
+/** Hinweis auf bald ablaufende Produkte mit Sprung zu den Rezeptvorschlägen (Glas statt weißer Fläche). */
 @Composable
 private fun RecipeBanner(count: Int, onShow: () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        Row(
-            Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.Restaurant, contentDescription = null)
-            Text(
-                pluralStringResource(R.plurals.recipes_banner, count, count),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-            )
-            TextButton(onClick = onShow) { Text(stringResource(R.string.recipes_banner_show)) }
-        }
-    }
+    GlassBanner(
+        icon = Icons.Outlined.Restaurant,
+        text = pluralStringResource(R.plurals.recipes_banner, count, count),
+        actionLabel = stringResource(R.string.recipes_banner_show),
+        onAction = onShow,
+        color = VorratTheme.colors.accent,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
 }

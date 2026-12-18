@@ -73,6 +73,7 @@ import androidx.compose.material.icons.automirrored.outlined.TrendingDown
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddShoppingCart
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Storefront
@@ -116,7 +117,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -276,8 +279,8 @@ fun ShoppingScreen(
                 addDialog = false
                 viewModel.resetAddSearch()
             },
-            onAdd = { name, quantity, size, unit, pick ->
-                addDialog = false
+            onAdd = { name, quantity, size, unit, pick, keepOpen ->
+                if (!keepOpen) addDialog = false
                 viewModel.resetAddSearch()
                 if (pick != null) viewModel.addPicked(pick, quantity, size, unit)
                 else viewModel.add(name, quantity, size, unit)
@@ -642,7 +645,8 @@ internal fun ShoppingCard(
 private fun ItemMenu(name: String, onChangeDepartment: (() -> Unit)?, onChangeMinStock: (() -> Unit)?) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }, modifier = Modifier.size(36.dp)) {
+        // Volle 48 dp Tippfläche (vorher 36 dp – zu knapp neben dem Namen).
+        IconButton(onClick = { open = true }) {
             Icon(
                 Icons.Outlined.MoreVert,
                 contentDescription = stringResource(R.string.shopping_item_options, name),
@@ -753,7 +757,18 @@ private fun ItemRow(
             onChangeDepartment = onChangeDepartment,
         ) {
             // Menge/Packung nur hier rechts; Antippen der Karte öffnet das Bearbeiten.
-            AmountBadge(shoppingAmountText(entry.item), modifier = Modifier.padding(end = 8.dp))
+            // Daneben ein sichtbarer Haken: Abhaken geht nicht nur über die (versteckte) Wischgeste.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AmountBadge(shoppingAmountText(entry.item))
+                IconButton(onClick = onCheck) {
+                    Icon(
+                        Icons.Outlined.RadioButtonUnchecked,
+                        contentDescription = stringResource(R.string.shopping_check_item, entry.item.name),
+                        tint = VorratTheme.colors.textSecondary,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -806,7 +821,8 @@ private fun SwipeBackground(direction: SwipeToDismissBoxValue, checkLabel: Strin
     val colors = MaterialTheme.colorScheme
     val (container, content) = when (direction) {
         SwipeToDismissBoxValue.EndToStart -> colors.primaryContainer to colors.onPrimaryContainer
-        SwipeToDismissBoxValue.StartToEnd -> colors.secondaryContainer to colors.onSecondaryContainer
+        // Getöntes Glas statt weißer Fläche.
+        SwipeToDismissBoxValue.StartToEnd -> VorratTheme.colors.info.copy(alpha = 0.22f) to VorratTheme.colors.info
         SwipeToDismissBoxValue.Settled -> Color.Transparent to colors.onSurface
     }
     Row(
@@ -900,7 +916,8 @@ private fun ShoppingAddDialog(
     onQueryChange: (String) -> Unit,
     onSearchOnline: () -> Unit,
     onDismiss: () -> Unit,
-    onAdd: (name: String, quantity: Int, packageSize: BigDecimal?, unit: String?, pick: AddPick?) -> Unit,
+    /** [keepOpen] = true: Serieneingabe – der Dialog bleibt offen und ist danach wieder leer. */
+    onAdd: (name: String, quantity: Int, packageSize: BigDecimal?, unit: String?, pick: AddPick?, keepOpen: Boolean) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var quantityText by rememberSaveable { mutableStateOf("1") }
@@ -908,10 +925,28 @@ private fun ShoppingAddDialog(
     var size by rememberSaveable { mutableStateOf("") }
     var unit by rememberSaveable { mutableStateOf("") }
     var pick by remember { mutableStateOf<AddPick?>(null) }
+    var lastAdded by rememberSaveable { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
     val sizeResult = Validation.optionalPositiveDecimal(size)
     val sizeError = (sizeResult as? Validated.Error)?.error
+    val canAdd = sizeError == null && name.isNotBlank() && quantity != null
     LaunchedEffect(Unit) { focus.requestFocus() }
+    fun submit(keepOpen: Boolean) {
+        if (!canAdd) return
+        val value = if (sizeResult is Validated.Ok) sizeResult.value else null
+        val count = quantity ?: return
+        onAdd(name.trim(), count, value, if (value != null) unit.ifEmpty { null } else null, pick, keepOpen)
+        if (keepOpen) {
+            lastAdded = name.trim()
+            name = ""
+            quantityText = "1"
+            size = ""
+            unit = ""
+            pick = null
+            onQueryChange("")
+            focus.requestFocus()
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.shopping_add_hint)) },
@@ -920,6 +955,25 @@ private fun ShoppingAddDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
+                lastAdded?.let { added ->
+                    // Rückmeldung bei der Serieneingabe (die Meldungs-Pille liegt unter dem Dialog).
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Outlined.Check,
+                            contentDescription = null,
+                            tint = VorratTheme.colors.accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            stringResource(R.string.shopping_add_series_done, added),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = VorratTheme.colors.accent,
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = name,
                     onValueChange = {
@@ -930,8 +984,10 @@ private fun ShoppingAddDialog(
                     label = { Text(stringResource(R.string.shopping_edit_name), maxLines = 1) },
                     placeholder = { Text(stringResource(R.string.shopping_add_name_placeholder), maxLines = 1) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { if (search.canSearchOnline) onSearchOnline() }),
+                    // Eingabetaste = hinzufügen und gleich den nächsten Artikel eintippen (Online-Suche per Knopf).
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit(keepOpen = true) }),
+                    supportingText = { Text(stringResource(R.string.shopping_add_series_hint)) },
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
                 val chosen = pick
@@ -975,16 +1031,21 @@ private fun ShoppingAddDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    val value = if (sizeResult is Validated.Ok) sizeResult.value else null
-                    val count = quantity ?: return@TextButton
-                    onAdd(name, count, value, if (value != null) unit.ifEmpty { null } else null, pick)
-                },
-                enabled = sizeError == null && name.isNotBlank() && quantity != null,
-            ) { Text(stringResource(R.string.shopping_add)) }
+            Row {
+                TextButton(onClick = { submit(keepOpen = true) }, enabled = canAdd) {
+                    Text(stringResource(R.string.shopping_add_next))
+                }
+                TextButton(onClick = { submit(keepOpen = false) }, enabled = canAdd) {
+                    Text(stringResource(R.string.shopping_add))
+                }
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        // Nach der Serieneingabe heißt der Abbruch "Fertig" (Hinzugefügtes bleibt ja auf der Liste).
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(if (lastAdded != null) R.string.action_done else R.string.action_cancel))
+            }
+        },
     )
 }
 

@@ -12,6 +12,10 @@
     <string name="shopping_title">Einkaufsliste</string>
     <string name="shopping_add_hint">Artikel hinzufügen</string>
     <string name="shopping_add">Hinzufügen</string>
+    <string name="shopping_add_next">Weiterer</string>
+    <string name="shopping_add_series_hint">Eingabetaste fügt hinzu – gleich den nächsten eintippen</string>
+    <string name="shopping_add_series_done">„%1$s“ steht auf der Liste</string>
+    <string name="shopping_check_item">„%1$s“ abhaken</string>
     <string name="bought_scan_title">„%1$s“ gekauft</string>
     <string name="bought_scan_hint">Barcode des gekauften Artikels in den Rahmen halten – die Produktdaten werden dann vorausgefüllt.</string>
     <string name="bought_scan_manual">Ohne Barcode – manuell anlegen</string>
@@ -103,6 +107,7 @@
     <!-- Allgemein -->
     <string name="action_save">Speichern</string>
     <string name="action_cancel">Abbrechen</string>
+    <string name="action_done">Fertig</string>
     <string name="action_delete">Löschen</string>
     <string name="action_edit">Bearbeiten</string>
     <string name="action_undo">Rückgängig</string>
@@ -153,6 +158,8 @@
     <string name="stock_add_manual_hint">Ohne Barcode, z. B. Obst oder Selbstgemachtes</string>
     <string name="stock_add_frozen_hint">Mit Einfrierdatum und optional NFC-Chip</string>
     <string name="stock_empty_filtered">Keine Einträge für diesen Filter.</string>
+    <string name="stock_reset_filters">Filter zurücksetzen</string>
+    <string name="stock_clear_search">Suche leeren</string>
     <string name="stock_sort">Sortierung</string>
     <string name="stock_sort_expiry">Nach Ablaufdatum</string>
     <string name="stock_sort_location">Nach Ort</string>
@@ -181,6 +188,15 @@
     <string name="expiry_expired">abgelaufen</string>
     <string name="expiry_today">läuft heute ab</string>
     <string name="expiry_soon">läuft bald ab</string>
+    <string name="expiry_tomorrow">läuft morgen ab</string>
+    <plurals name="expiry_in_days">
+        <item quantity="one">läuft in %1$d Tag ab</item>
+        <item quantity="other">läuft in %1$d Tagen ab</item>
+    </plurals>
+    <plurals name="expiry_expired_days">
+        <item quantity="one">seit gestern abgelaufen</item>
+        <item quantity="other">seit %1$d Tagen abgelaufen</item>
+    </plurals>
     <string name="level_label">Ebene %1$d</string>
     <string name="shelf_label">Fach %1$d</string>
     <string name="quantity_label">%1$d×</string>
@@ -327,7 +343,8 @@
     <string name="shop_mode_state_open">Offen</string>
     <string name="shop_mode_unchecked">„%1$s“ wieder auf der Liste</string>
     <string name="shop_mode_open_purchase">Einkauf anzeigen (%1$d)</string>
-    <string name="shop_mode_empty">Die Einkaufsliste ist leer.</string>
+    <string name="shop_mode_empty_title">Nichts zu besorgen</string>
+    <string name="shop_mode_empty">Die Einkaufsliste ist leer. Neue Artikel trägst du in der Einkaufsliste ein.</string>
     <string name="scan_hint_consume">Entnehmen: Artikel nacheinander scannen und danach gesammelt ausbuchen.</string>
     <string name="consume_list_added">%1$s zur Scan-Liste hinzugefügt · aus %2$s</string>
     <string name="consume_list_added_short">%1$s zur Scan-Liste hinzugefügt</string>
@@ -424,6 +441,7 @@ Neue Anzahl: %1$d + %2$d = %3$d</string>
     <string name="overview_no_slots">ohne Ebenen und Fächer</string>
     <string name="overview_unassigned_hint">noch keinem Ort zugeordnet</string>
     <string name="locations_delete_action">Ort löschen</string>
+    <string name="locations_empty_title">Noch keine Orte</string>
     <string name="locations_empty">Noch keine Orte. Lege z. B. „Keller“, „Kühlschrank“ oder „Vorratsschrank“ an.</string>
     <string name="locations_add">Ort hinzufügen</string>
     <string name="locations_new">Neuer Ort</string>
@@ -647,6 +665,7 @@ Neue Anzahl: %1$d + %2$d = %3$d</string>
 
     <!-- Verlauf im Haushalt -->
     <string name="history_title">Verlauf</string>
+    <string name="history_empty_title">Noch kein Verlauf</string>
     <string name="history_empty">Noch keine Einträge. Hier steht, wer wann etwas hinzugefügt oder entnommen hat.</string>
     <string name="history_filter_all">Alle</string>
     <string name="history_filter_added">Hinzugefügt</string>

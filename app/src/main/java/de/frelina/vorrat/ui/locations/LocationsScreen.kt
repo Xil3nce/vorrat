@@ -1,5 +1,6 @@
 package de.frelina.vorrat.ui.locations
 
+import de.frelina.vorrat.ui.components.EmptyState
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,7 +61,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -179,8 +179,12 @@ fun LocationsScreen(
         },
     ) { padding ->
         if (!state.loading && state.stats.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.locations_empty), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                EmptyState(
+                    icon = Icons.Outlined.Place,
+                    title = stringResource(R.string.locations_empty_title),
+                    text = stringResource(R.string.locations_empty),
+                )
             }
         } else {
             LazyColumn(

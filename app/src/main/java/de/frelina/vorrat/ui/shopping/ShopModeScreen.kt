@@ -1,5 +1,8 @@
 package de.frelina.vorrat.ui.shopping
 
+import androidx.compose.material.icons.outlined.ShoppingCart
+import de.frelina.vorrat.ui.components.EmptyStateAction
+import de.frelina.vorrat.ui.components.EmptyState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +42,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -106,11 +108,12 @@ fun ShopModeScreen(
             state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            state.total == 0 -> Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    stringResource(R.string.shop_mode_empty),
-                    textAlign = TextAlign.Center,
-                    color = VorratTheme.colors.textSecondary,
+            state.total == 0 -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                EmptyState(
+                    icon = Icons.Outlined.ShoppingCart,
+                    title = stringResource(R.string.shop_mode_empty_title),
+                    text = stringResource(R.string.shop_mode_empty),
+                    primaryAction = EmptyStateAction(stringResource(R.string.action_back), onBack),
                 )
             }
             else -> LazyColumn(
