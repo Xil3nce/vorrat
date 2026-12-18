@@ -540,6 +540,8 @@ class StockFormViewModel @Inject constructor(
      * immer vor Open Food Facts.
      */
     fun takeOverBarcode() = viewModelScope.launch {
+        // Nur beim Anlegen/Bearbeiten im Bestand; im Einkauf wird nichts gespeichert, bis übernommen wird.
+        if (draftMode) return@launch
         val other = _state.value.barcodeConflict ?: return@launch
         _state.update { it.copy(barcodeConflict = null) }
         productRepository.update(other.copy(barcode = null))

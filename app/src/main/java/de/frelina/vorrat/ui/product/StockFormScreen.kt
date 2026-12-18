@@ -286,6 +286,8 @@ fun StockFormScreen(
             other = other,
             barcode = state.product.barcode,
             canUseOther = state.mode == FormMode.NEW_PRODUCT,
+            // Im Einkauf nicht: dort wird der Artikel einfach zum gescannten Produkt.
+            canTakeOver = !viewModel.draftMode,
             onUseOther = viewModel::useConflictingProduct,
             onTakeOver = viewModel::takeOverBarcode,
             onDismiss = viewModel::dismissBarcodeConflict,
@@ -321,6 +323,7 @@ private fun BarcodeConflictDialog(
     other: de.frelina.vorrat.data.db.ProductEntity,
     barcode: String,
     canUseOther: Boolean,
+    canTakeOver: Boolean,
     onUseOther: () -> Unit,
     onTakeOver: () -> Unit,
     onDismiss: () -> Unit,
@@ -357,18 +360,22 @@ private fun BarcodeConflictDialog(
                         }
                     }
                 }
-                Text(
-                    stringResource(R.string.barcode_conflict_takeover_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = VorratTheme.colors.textSecondary,
-                )
+                if (canTakeOver) {
+                    Text(
+                        stringResource(R.string.barcode_conflict_takeover_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = VorratTheme.colors.textSecondary,
+                    )
+                }
                 if (canUseOther) {
                     androidx.compose.material3.OutlinedButton(onClick = onUseOther, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.barcode_conflict_use_other))
                     }
                 }
-                androidx.compose.material3.Button(onClick = onTakeOver, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.barcode_conflict_take_over))
+                if (canTakeOver) {
+                    androidx.compose.material3.Button(onClick = onTakeOver, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.barcode_conflict_take_over))
+                    }
                 }
             }
         },
