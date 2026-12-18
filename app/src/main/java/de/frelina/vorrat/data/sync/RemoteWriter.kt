@@ -7,6 +7,7 @@ import de.frelina.vorrat.data.db.HistoryEventEntity
 import de.frelina.vorrat.data.db.LocationEntity
 import de.frelina.vorrat.data.db.MealPlanEntity
 import de.frelina.vorrat.data.db.ProductEntity
+import de.frelina.vorrat.data.db.PurchaseDraftEntity
 import de.frelina.vorrat.data.db.QuantityTypeEntity
 import de.frelina.vorrat.data.db.RecipeEntity
 import de.frelina.vorrat.data.db.ShoppingItemEntity
@@ -65,6 +66,32 @@ class RemoteWriter @Inject constructor(
     suspend fun putHistory(e: HistoryEventEntity) = set(RemoteCollection.HISTORY, e.id, RemoteMapper.toMap(e))
 
     /**
+     * Artikel des Einkaufs schreiben; ein neues Bild wird wie bei [putProduct] vorher als `images/{name}` hochgeladen.
+     * Das Bild bleibt auch nach dem Entfernen des Artikels bestehen (es gehört dann dem übernommenen Produkt).
+     */
+    suspend fun putPurchase(e: PurchaseDraftEntity, previousImage: String? = null) {
+        val hid = household.currentId() ?: return
+        RemoteMapper.purchaseImage(e)?.takeIf { it != previousImage }?.let { name ->
+            imageDoc(name)?.let { doc -> safely { remote.set(hid, RemoteCollection.IMAGES, name, doc) } }
+        }
+        safely { remote.set(hid, RemoteCollection.PURCHASES, e.id, RemoteMapper.toMap(e)) }
+    }
+
+    suspend fun deletePurchase(id: String) = delete(RemoteCollection.PURCHASES, id)
+
+    /** Gemerkten Listennamen schreiben; Dokument-ID ist der URL-kodierte Schlüssel. */
+    suspend fun putAlias(key: String, productId: String, updatedAt: Long) {
+        if (!RemoteMapper.isValidAliasKey(key)) return
+        val e = de.frelina.vorrat.data.db.ShoppingAliasEntity(key, productId, updatedAt)
+        set(RemoteCollection.SHOPPING_ALIASES, RemoteMapper.aliasDocId(key), RemoteMapper.toMap(e))
+    }
+
+    suspend fun deleteAlias(key: String) {
+        if (!RemoteMapper.isValidAliasKey(key)) return
+        delete(RemoteCollection.SHOPPING_ALIASES, RemoteMapper.aliasDocId(key))
+    }
+
+    /**
      * Produkt schreiben; ein neues Bild wird VOR dem Produkt hochgeladen (Firestore überträgt die Schreibvorgänge
      * eines Geräts in Reihenfolge → das andere Handy findet das Bild, sobald es das Produkt sieht).
      * Ein ersetztes [previousImage] wird entfernt.
@@ -92,9 +119,18 @@ class RemoteWriter @Inject constructor(
 
     /** Ersteller eines Haushalts: alle lokalen Daten inkl. Bilder hochladen (Batches ≤ 500 Operationen). */
     suspend fun uploadAll(householdId: String, db: VorratDatabase) {
-        val ops = imageOps(allImagePaths(db).distinct()) + dataOps(db)
+        val ops = imageOps(allImagePaths(db).distinct()) + dataOps(db) + householdOnlyOps(db)
         chunk(ops).forEach { remote.commit(householdId, it) }
     }
+
+    /**
+     * Einkauf und gemerkte Listennamen: beim Anlegen mit hochladen (sonst löscht der erste Server-Snapshot sie
+     * lokal), aber nicht Teil von [replaceAll] (nicht im Backup).
+     */
+    private suspend fun householdOnlyOps(db: VorratDatabase): List<RemoteOp.Set> =
+        db.purchaseDraftDao().getAll().map { RemoteOp.Set(RemoteCollection.PURCHASES, it.id, RemoteMapper.toMap(it)) } +
+            db.shoppingAliasDao().getAll().filter { RemoteMapper.isValidAliasKey(it.key) }
+                .map { RemoteOp.Set(RemoteCollection.SHOPPING_ALIASES, RemoteMapper.aliasDocId(it.key), RemoteMapper.toMap(it)) }
 
     /**
      * Backup-Import: Haushaltsdaten in Firestore durch den (bereits in Room übernommenen) Stand ersetzen.
@@ -114,7 +150,8 @@ class RemoteWriter @Inject constructor(
     }
 
     private suspend fun allImagePaths(db: VorratDatabase): List<String> =
-        db.productDao().getAllImagePaths() + db.recipeDao().getAllImagePaths()
+        db.productDao().getAllImagePaths() + db.recipeDao().getAllImagePaths() +
+            db.purchaseDraftDao().getAll().mapNotNull(RemoteMapper::purchaseImage)
 
     /** Fehlendes Bild aus `images/{name}` laden und lokal ablegen. */
     suspend fun downloadImage(householdId: String, name: String): Boolean {

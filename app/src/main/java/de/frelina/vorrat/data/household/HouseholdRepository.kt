@@ -155,6 +155,8 @@ class HouseholdRepository @Inject constructor(
         db.departmentAssignmentDao().deleteAll()
         db.mealPlanDao().deleteAll()
         db.stapleDao().deleteAll()
+        db.purchaseDraftDao().deleteAll()
+        db.shoppingAliasDao().deleteAll()
         db.historyDao().deleteAll()
     }
 

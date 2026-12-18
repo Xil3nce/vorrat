@@ -26,6 +26,9 @@ SDK-Pfad steht in `local.properties`, Firebase-Konfiguration in `app/google-serv
   `RemoteMapper`. Neue Sammlung → `RemoteCollection`, `RemoteMapper`, `SyncApplier` und `firestore.rules`.
 - IDs sind String-UUIDs (`newId()`); keine UNIQUE-Indizes in Room (Eindeutigkeit im Repository/Formular).
 - Anzahl ± nur über `StockRepository.changeQuantity` (FieldValue.increment; 0 → Dokument löschen).
+- `purchases` (Einkauf, `PurchaseDraftStore`) und `shoppingAliases` (gemerkte Listennamen, `ShoppingAliasStore`) sind
+  Haushaltsdaten (Room v12, nur `DATA`, nicht `BULK`/Backup); letzte Änderung gewinnt. Alias-Doc-ID = URL-kodierter
+  Schlüssel. Bilder der Artikel gehen als `images/{name}` hoch (Cache-Bild wird beim Speichern in den `ImageStore` kopiert).
 - Pro Gerät: OFF-Cache, Erinnerungs-Einstellungen, Haushaltszuordnung (`HouseholdStore`), eigener Name im Verlauf.
 - Verlauf (`history`): `StockRepository` protokolliert über `HistoryRecorder` (Tests ohne Verlauf: `HistoryRecorder.NONE`).
   Hinweise ans andere Handy ohne Server: `SyncManager` → `HouseholdNotices`; im Hintergrund `HouseholdSyncWorker` (15 min).

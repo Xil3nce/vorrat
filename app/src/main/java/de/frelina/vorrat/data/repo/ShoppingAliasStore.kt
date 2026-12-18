@@ -2,11 +2,13 @@ package de.frelina.vorrat.data.repo
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import de.frelina.vorrat.data.db.ShoppingAliasDao
+import de.frelina.vorrat.data.db.ShoppingAliasEntity
+import de.frelina.vorrat.data.sync.RemoteWriter
 import de.frelina.vorrat.domain.ShoppingLogic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -19,56 +21,63 @@ import javax.inject.Singleton
 /**
  * Gemerkte Namen von Freitext-Einträgen der Einkaufsliste → Produkt, als das sie gekauft wurden ("Milch" →
  * "Weihenstephan H-Milch"). Damit wird derselbe Freitext beim nächsten Mal gleich mit dem Produkt verknüpft.
- * Nur pro Gerät (kein Sync), als JSON-Datei; Schlüssel siehe [ShoppingLogic.aliasKey].
+ * Gemeinsam im Haushalt (Room + Firestore); Schlüssel siehe [ShoppingLogic.aliasKey]. [legacyFile]: bisherige
+ * JSON-Datei pro Gerät, die beim ersten Zugriff übernommen, hochgeladen und gelöscht wird.
  */
 @Singleton
-class ShoppingAliasStore(private val file: File) {
+class ShoppingAliasStore(
+    private val dao: ShoppingAliasDao,
+    private val remote: RemoteWriter,
+    private val legacyFile: File? = null,
+) {
 
     @Inject
-    constructor(@ApplicationContext context: Context) : this(File(context.filesDir, FILE_NAME))
+    constructor(dao: ShoppingAliasDao, remote: RemoteWriter, @ApplicationContext context: Context) :
+        this(dao, remote, File(context.filesDir, FILE_NAME))
 
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
-    private val state = MutableStateFlow<Map<String, String>?>(null)
+    private var imported = false
 
-    val aliases: Flow<Map<String, String>> = state.onStart { ensureLoaded() }.filterNotNull()
+    val aliases: Flow<Map<String, String>> =
+        dao.observeAll().onStart { mutex.withLock { importLegacyLocked() } }.map { list -> list.associate { it.key to it.productId } }
 
-    suspend fun all(): Map<String, String> = mutex.withLock { loadLocked() }
+    suspend fun all(): Map<String, String> = mutex.withLock {
+        importLegacyLocked()
+        dao.getAll().associate { it.key to it.productId }
+    }
 
     /** [name] künftig dem Produkt [productId] zuordnen (überschreibt eine frühere Zuordnung). */
     suspend fun remember(name: String, productId: String) {
         val key = ShoppingLogic.aliasKey(name) ?: return
         mutex.withLock {
-            val map = loadLocked()
-            if (map[key] == productId) return
-            val updated = map + (key to productId)
-            save(updated)
-            state.value = updated
+            importLegacyLocked()
+            if (dao.getAll().firstOrNull { it.key == key }?.productId == productId) return
+            val entity = ShoppingAliasEntity(key, productId, System.currentTimeMillis())
+            dao.upsert(entity)
+            remote.putAlias(entity.key, entity.productId, entity.updatedAt)
         }
     }
 
-    private suspend fun ensureLoaded() {
-        if (state.value == null) mutex.withLock { loadLocked() }
-    }
-
-    private suspend fun loadLocked(): Map<String, String> {
-        state.value?.let { return it }
-        val map = withContext(Dispatchers.IO) {
-            runCatching { if (file.exists()) json.decodeFromString<Map<String, String>>(file.readText()) else emptyMap() }
-                .getOrDefault(emptyMap())
+    /** Einmalig: Datei der früheren Version (nur dieses Gerät) in Room übernehmen, hochladen und löschen. */
+    private suspend fun importLegacyLocked() {
+        if (imported) return
+        val file = legacyFile
+        if (file != null) {
+            withContext(Dispatchers.IO) {
+                if (file.exists()) {
+                    val map = runCatching { json.decodeFromString<Map<String, String>>(file.readText()) }.getOrNull()
+                    if (map != null) {
+                        val now = System.currentTimeMillis()
+                        val entities = map.map { (key, productId) -> ShoppingAliasEntity(key, productId, now) }
+                        if (entities.isNotEmpty()) dao.upsertAll(entities)
+                        entities.forEach { remote.putAlias(it.key, it.productId, it.updatedAt) }
+                    }
+                    file.delete()
+                }
+            }
         }
-        state.value = map
-        return map
-    }
-
-    private suspend fun save(map: Map<String, String>) = withContext(Dispatchers.IO) {
-        file.parentFile?.mkdirs()
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(json.encodeToString(map))
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            tmp.renameTo(file)
-        }
+        imported = true
     }
 
     companion object {

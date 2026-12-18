@@ -2,11 +2,15 @@ package de.frelina.vorrat.data.purchase
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import de.frelina.vorrat.data.db.PurchaseDraftDao
+import de.frelina.vorrat.data.db.PurchaseDraftEntity
 import de.frelina.vorrat.data.db.newId
+import de.frelina.vorrat.data.image.ImageStore
+import de.frelina.vorrat.data.sync.RemoteMapper
+import de.frelina.vorrat.data.sync.RemoteWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -61,23 +65,45 @@ data class PurchaseDraft(
     val shoppingName: String? = null,
     /** Wie oft ein abgehakter Artikel danach gescannt wurde (0 = nur abgehakt, noch ohne Scan-Angaben). */
     val scans: Int = 0,
+    /** Anlegezeit (ms), bestimmt die Reihenfolge; 0 = noch nicht gespeichert. */
+    val createdAt: Long = 0,
 )
 
+/** JSON-Umwandlung der Artikel (Spalte `data` in Room, Feld `data` in Firestore). */
+object PurchaseDraftCodec {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+
+    fun encode(draft: PurchaseDraft): String = json.encodeToString(draft)
+
+    fun decode(data: String): PurchaseDraft? = runCatching { json.decodeFromString<PurchaseDraft>(data) }.getOrNull()
+}
+
 /**
- * Einkaufsliste des Mehrfachscans – nur auf diesem Gerät (kein Sync), als JSON-Datei gespeichert,
- * damit nichts verloren geht, wenn die App zwischendurch beendet wird.
+ * Einkaufsliste des Mehrfachscans – gemeinsam im Haushalt: Room ([PurchaseDraftDao]) und Firestore ([RemoteWriter]).
+ * Die Reihenfolge ergibt sich aus [PurchaseDraft.createdAt]. [legacyFile]: bisherige JSON-Datei pro Gerät, die beim
+ * ersten Zugriff übernommen, hochgeladen und gelöscht wird.
  */
 @Singleton
-class PurchaseDraftStore(private val file: File) {
+class PurchaseDraftStore(
+    private val dao: PurchaseDraftDao,
+    private val remote: RemoteWriter,
+    private val imageStore: ImageStore,
+    private val legacyFile: File? = null,
+) {
 
     @Inject
-    constructor(@ApplicationContext context: Context) : this(File(context.filesDir, FILE_NAME))
+    constructor(
+        dao: PurchaseDraftDao,
+        remote: RemoteWriter,
+        imageStore: ImageStore,
+        @ApplicationContext context: Context,
+    ) : this(dao, remote, imageStore, File(context.filesDir, FILE_NAME))
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
     private val mutex = Mutex()
-    private val state = MutableStateFlow<List<PurchaseDraft>?>(null)
+    private var imported = false
 
-    val drafts: Flow<List<PurchaseDraft>> = state.onStart { ensureLoaded() }.filterNotNull()
+    val drafts: Flow<List<PurchaseDraft>> = dao.observeAll().onStart { ensureImported() }.map { it.toDrafts() }
 
     suspend fun all(): List<PurchaseDraft> = mutex.withLock { loadLocked() }
 
@@ -118,7 +144,7 @@ class PurchaseDraftStore(private val file: File) {
         list.filterNot { it.id == id } to list.firstOrNull { it.id == id }
     }
 
-    /** Artikel wieder einfügen (Rückgängig), an der alten Position. */
+    /** Artikel wieder einfügen (Rückgängig); [PurchaseDraft.createdAt] bleibt, damit er an alter Stelle erscheint. */
     suspend fun restore(draft: PurchaseDraft, index: Int) = modify { list ->
         if (list.any { it.id == draft.id }) list to Unit
         else list.toMutableList().also { it.add(index.coerceIn(0, it.size), draft) } to Unit
@@ -129,35 +155,84 @@ class PurchaseDraftStore(private val file: File) {
     /** Bilder, die von Artikeln verwendet werden (dürfen beim Aufräumen nicht gelöscht werden). */
     suspend fun imagePaths(): Set<String> = all().mapNotNull { it.imagePath }.toSet()
 
-    private suspend fun ensureLoaded() {
-        if (state.value == null) mutex.withLock { loadLocked() }
-    }
+    private fun List<PurchaseDraftEntity>.toDrafts(): List<PurchaseDraft> =
+        mapNotNull { e -> PurchaseDraftCodec.decode(e.data)?.copy(id = e.id, createdAt = e.createdAt) }
 
-    private suspend fun <T> modify(change: (List<PurchaseDraft>) -> Pair<List<PurchaseDraft>, T>): T = mutex.withLock {
-        val (list, result) = change(loadLocked())
-        save(list)
-        state.value = list
-        result
+    private suspend fun ensureImported() {
+        if (!imported) mutex.withLock { importLegacyLocked() }
     }
 
     private suspend fun loadLocked(): List<PurchaseDraft> {
-        state.value?.let { return it }
-        val list = withContext(Dispatchers.IO) {
-            runCatching { if (file.exists()) json.decodeFromString<List<PurchaseDraft>>(file.readText()) else emptyList() }
-                .getOrDefault(emptyList())
-        }
-        state.value = list
-        return list
+        importLegacyLocked()
+        return dao.getAll().toDrafts()
     }
 
-    private suspend fun save(list: List<PurchaseDraft>) = withContext(Dispatchers.IO) {
-        file.parentFile?.mkdirs()
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(json.encodeToString(list))
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            tmp.renameTo(file)
+    /**
+     * Ändert die Liste: Unterschiede zur gespeicherten Liste werden in Room geschrieben und an den Haushalt
+     * gesendet. Neue Artikel bekommen einen [PurchaseDraft.createdAt] hinter allen vorhandenen; Bilder aus dem
+     * OFF-Cache werden dabei in den [ImageStore] kopiert (sonst hätte das andere Handy sie nicht).
+     */
+    private suspend fun <T> modify(change: (List<PurchaseDraft>) -> Pair<List<PurchaseDraft>, T>): T = mutex.withLock {
+        importLegacyLocked()
+        val oldEntities = dao.getAll()
+        val old = oldEntities.toDrafts()
+        val (list, result) = change(old)
+        val oldById = old.associateBy { it.id }
+        var last = old.maxOfOrNull { it.createdAt } ?: 0L
+        val prepared = list.map { d ->
+            var draft = d
+            if (draft.createdAt == 0L) {
+                val known = oldById[draft.id]?.createdAt ?: 0L
+                last = if (known != 0L) last else maxOf(System.currentTimeMillis(), last + 1)
+                draft = draft.copy(createdAt = if (known != 0L) known else last)
+            }
+            if (draft.imageFromCache) {
+                // Schlägt das Kopieren fehl (Datei weg), bleibt das Bild ohne Verweis.
+                draft = draft.copy(imagePath = draft.imagePath?.let { imageStore.copy(it) }, imageFromCache = false)
+            }
+            draft
         }
+        val newIds = prepared.map { it.id }.toSet()
+        val removed = oldEntities.filter { it.id !in newIds }
+        val oldEntityById = oldEntities.associateBy { it.id }
+        val changed = prepared.mapNotNull { d ->
+            val entity = PurchaseDraftEntity(d.id, d.createdAt, PurchaseDraftCodec.encode(d))
+            entity.takeIf { it != oldEntityById[d.id] }
+        }
+        removed.forEach { dao.deleteById(it.id) }
+        if (changed.isNotEmpty()) dao.upsertAll(changed)
+        removed.forEach { remote.deletePurchase(it.id) }
+        changed.forEach { remote.putPurchase(it, previousImage = oldEntityById[it.id]?.let(RemoteMapper::purchaseImage)) }
+        result
+    }
+
+    /** Einmalig: Datei der früheren Version (nur dieses Gerät) in Room übernehmen, hochladen und löschen. */
+    private suspend fun importLegacyLocked() {
+        if (imported) return
+        val file = legacyFile
+        if (file != null) {
+            withContext(Dispatchers.IO) {
+                if (file.exists()) {
+                    val list = runCatching { json.decodeFromString<List<PurchaseDraft>>(file.readText()) }.getOrNull()
+                    if (list != null) {
+                        val base = System.currentTimeMillis()
+                        val entities = list.mapIndexed { i, d ->
+                            var draft = d.copy(createdAt = base + i)
+                            // Wie in [modify]: Cache-Bild kopieren, sonst fehlt es dem anderen Handy bzw. verschwindet
+                            // mit dem OFF-Cache.
+                            if (draft.imageFromCache) {
+                                draft = draft.copy(imagePath = draft.imagePath?.let { imageStore.copy(it) }, imageFromCache = false)
+                            }
+                            PurchaseDraftEntity(draft.id, draft.createdAt, PurchaseDraftCodec.encode(draft))
+                        }
+                        if (entities.isNotEmpty()) dao.upsertAll(entities)
+                        entities.forEach { remote.putPurchase(it) }
+                    }
+                    file.delete()
+                }
+            }
+        }
+        imported = true
     }
 
     companion object {
@@ -217,6 +292,7 @@ object PurchaseLogic {
         shoppingKey = checked.shoppingKey,
         shoppingName = checked.shoppingName,
         scans = 1,
+        createdAt = checked.createdAt,
         quantity = checked.quantity,
         productId = scanned.productId ?: checked.productId,
         name = scanned.name.ifBlank { checked.name },

@@ -12,10 +12,15 @@ import de.frelina.vorrat.data.db.ShoppingItemEntity
 import de.frelina.vorrat.domain.OpenedLogic
 import de.frelina.vorrat.data.db.QuantityTypeEntity
 import de.frelina.vorrat.data.db.RecipeEntity
+import de.frelina.vorrat.data.db.PurchaseDraftEntity
+import de.frelina.vorrat.data.db.ShoppingAliasEntity
 import de.frelina.vorrat.data.db.StapleEntity
 import de.frelina.vorrat.data.db.StockEntryEntity
 import de.frelina.vorrat.data.db.UnitEntity
 import java.time.LocalDate
+import de.frelina.vorrat.data.purchase.PurchaseDraftCodec
+import java.net.URLDecoder
+import java.net.URLEncoder
 
 /**
  * Umwandlung Room-Entity ↔ Firestore-Dokument (Map). Die Dokument-ID ist die Entity-ID.
@@ -124,6 +129,23 @@ object RemoteMapper {
     fun toMap(s: StapleEntity): Map<String, Any?> = mapOf(
         "label" to s.label,
         "createdAt" to s.createdAt,
+    )
+
+    fun toMap(d: PurchaseDraftEntity): Map<String, Any?> = mapOf(
+        "id" to d.id,
+        "createdAt" to d.createdAt,
+        "data" to d.data,
+    )
+
+    /** Dokument-ID eines gemerkten Listennamens: URL-kodierter Schlüssel (der Schlüssel kann "/" enthalten). */
+    fun aliasDocId(key: String): String = URLEncoder.encode(key, "UTF-8")
+
+    fun aliasKeyFromDocId(docId: String): String = runCatching { URLDecoder.decode(docId, "UTF-8") }.getOrDefault(docId)
+
+    fun toMap(a: ShoppingAliasEntity): Map<String, Any?> = mapOf(
+        "key" to a.key,
+        "productId" to a.productId,
+        "updatedAt" to a.updatedAt,
     )
 
     fun location(id: String, m: Map<String, Any?>): LocationEntity? {
@@ -279,10 +301,31 @@ object RemoteMapper {
         return StapleEntity(key = key, label = label, createdAt = m.long("createdAt") ?: 0)
     }
 
+    /** Artikel des Einkaufs: [data] ist der PurchaseDraft als JSON; die ID steht nur im Dokumentnamen. */
+    fun purchase(id: String, m: Map<String, Any?>): PurchaseDraftEntity? {
+        if (id.isBlank() || id.length > MAX_ID_LENGTH || '/' in id) return null
+        val data = m.str("data")?.takeIf { it.isNotBlank() && it.length <= MAX_DRAFT_JSON } ?: return null
+        val draft = PurchaseDraftCodec.decode(data) ?: return null
+        if (draft.imagePath?.let(::isSafeFileName) == false) return null
+        return PurchaseDraftEntity(id = id, createdAt = m.long("createdAt") ?: 0, data = data)
+    }
+
+    /** Gemerkter Listenname: der Schlüssel steht im Feld "key" (Fallback: dekodierte Dokument-ID). */
+    fun alias(docId: String, m: Map<String, Any?>): ShoppingAliasEntity? {
+        val key = m.str("key") ?: aliasKeyFromDocId(docId)
+        if (!isValidAliasKey(key)) return null
+        val productId = m.str("productId")?.takeIf { it.isNotBlank() && it.length <= MAX_ID_LENGTH } ?: return null
+        return ShoppingAliasEntity(key = key, productId = productId, updatedAt = m.long("updatedAt") ?: 0)
+    }
+
+    /** Bild des Artikels (für das Nachladen auf dem anderen Handy). */
+    fun purchaseImage(d: PurchaseDraftEntity): String? = PurchaseDraftCodec.decode(d.data)?.imagePath
+
     /** Obergrenzen für Abteilungen, Wochenplan und "Immer zuhause". */
     const val MAX_DEPARTMENT_NAME = 40
     const val MAX_PLAN_PERSONS = 99
     const val MAX_STAPLE_LABEL = 60
+    const val MAX_DRAFT_JSON = 20000
     const val MAX_PLAN_NOTE = 300
     const val MAX_UNIT = 12
     private const val MAX_ID_LENGTH = 200
@@ -291,6 +334,14 @@ object RemoteMapper {
     /** Dokument-IDs dürfen kein "/" enthalten; Schlüssel haben ein festes Präfix. */
     fun isValidAssignmentKey(key: String): Boolean =
         key.length in 6..MAX_KEY_LENGTH && '/' !in key && (key.startsWith("product:") || key.startsWith("name:"))
+
+    /** Wie Staple-Schlüssel, zusätzlich keine Firestore-reservierten Dokument-IDs ("." / ".." / "__x__"). */
+    fun isValidAliasKey(key: String): Boolean =
+        // Anders als bei Staples ist "/" erlaubt: die Dokument-ID ist der URL-kodierte Schlüssel ([aliasDocId]).
+        key.isNotBlank() && key.length <= MAX_KEY_LENGTH && key.trim() == key &&
+            key != "." && key != ".." && !(key.startsWith("__") && key.endsWith("__")) &&
+            // Firestore erlaubt Dokument-IDs bis 1500 Bytes; kodiert kann der Schlüssel bis zu 12× länger werden.
+            aliasDocId(key).length <= 1500
 
     fun isValidStapleKey(key: String): Boolean =
         key.isNotBlank() && key.length <= MAX_KEY_LENGTH && '/' !in key && key.trim() == key

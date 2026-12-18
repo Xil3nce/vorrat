@@ -17,13 +17,15 @@ enum class RemoteCollection(val path: String) {
     DEPARTMENT_ASSIGNMENTS("departmentAssignments"),
     MEAL_PLAN("mealPlan"),
     STAPLES("staples"),
+    PURCHASES("purchases"),
+    SHOPPING_ALIASES("shoppingAliases"),
     ;
 
     companion object {
         /** Datensammlungen, die in Room gespiegelt werden – in Abhängigkeitsreihenfolge (Eltern zuerst). */
         val DATA = listOf(
             UNITS, QUANTITY_TYPES, LOCATIONS, PRODUCTS, ENTRIES, SHOPPING, RECIPES,
-            DEPARTMENTS, DEPARTMENT_ASSIGNMENTS, MEAL_PLAN, STAPLES, HISTORY,
+            DEPARTMENTS, DEPARTMENT_ASSIGNMENTS, MEAL_PLAN, STAPLES, HISTORY, PURCHASES, SHOPPING_ALIASES,
         )
 
         /**

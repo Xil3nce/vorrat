@@ -315,3 +315,22 @@ data class StapleEntity(
     val label: String,
     val createdAt: Long,
 )
+
+/**
+ * Beim Einkauf erfasster, noch nicht übernommener Artikel (PurchaseDraft als JSON in [data]); gemeinsam im Haushalt.
+ * Die Reihenfolge ergibt sich aus [createdAt]. Seit Schema 12.
+ */
+@Entity(tableName = "purchase_drafts")
+data class PurchaseDraftEntity(
+    @PrimaryKey val id: String,
+    val createdAt: Long,
+    val data: String,
+)
+
+/** Gemerkter Freitext-Name der Einkaufsliste (normalisierter Schlüssel) → Produkt. Seit Schema 12. */
+@Entity(tableName = "shopping_aliases")
+data class ShoppingAliasEntity(
+    @PrimaryKey val key: String,
+    val productId: String,
+    val updatedAt: Long,
+)

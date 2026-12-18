@@ -37,7 +37,7 @@ abstract class DbTestBase {
     protected lateinit var images: ImageStore
     protected lateinit var writer: RemoteWriter
 
-    /** Gemerkte Freitext-Namen der Einkaufsliste (eine Datei pro Test). */
+    /** Gemerkte Freitext-Namen der Einkaufsliste (Room + Fake-Remote). */
     protected lateinit var aliases: ShoppingAliasStore
     private lateinit var storeScope: CoroutineScope
 
@@ -57,7 +57,7 @@ abstract class DbTestBase {
         if (withHousehold) runBlocking { householdStore.set(Household(HOUSEHOLD_ID, "ABCDE23456", "uid-test")) }
         images = ImageStore(File(context.cacheDir, "images-${UUID.randomUUID()}"))
         writer = RemoteWriter(remote, householdStore, images)
-        aliases = ShoppingAliasStore(File(context.cacheDir, "aliases-${UUID.randomUUID()}.json"))
+        aliases = ShoppingAliasStore(db.shoppingAliasDao(), writer)
     }
 
     @After

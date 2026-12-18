@@ -116,7 +116,7 @@ class SyncManager @Inject constructor(
                 e.snapshot.changes,
                 if (e.full) e.snapshot.allIds else null,
             )
-            fetchMissingImages(e.hid, applied.products.mapNotNull { it.imagePath } + applied.recipes.mapNotNull { it.imagePath })
+            fetchMissingImages(e.hid, applied.products.mapNotNull { it.imagePath } + applied.recipes.mapNotNull { it.imagePath } + applied.purchaseImages)
             notices.onIncoming(applied.history)
             // Hat der Haushalt noch keine Abteilungen (z. B. nach dem Update), die Standard-Abteilungen anlegen.
             if (e.full && e.collection == RemoteCollection.DEPARTMENTS) departments.ensureDefaults()

@@ -277,6 +277,14 @@ class StockFormViewModel @Inject constructor(
         }
         // Ein neu aufgenommenes Bild gehört jetzt dem Artikel (nicht mehr aus dem OFF-Cache).
         purchaseDrafts.update(if (newProduct) updated.copy(imageFromCache = imageFromCache) else updated)
+        // Der Store hat ein Cache-Bild kopiert: Zustand mit dem gespeicherten Artikel abgleichen, damit ein
+        // erneutes Speichern es nicht noch einmal kopiert (verwaiste Dateien).
+        if (newProduct && imageFromCache) {
+            purchaseDrafts.get(id)?.let { stored ->
+                imageFromCache = stored.imageFromCache
+                _state.update { it.copy(product = it.product.copy(imagePath = stored.imagePath)) }
+            }
+        }
         pendingImage = null
         _saved.tryEmit(Unit)
     }

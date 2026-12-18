@@ -386,8 +386,27 @@ class MigrationTest {
         }
     }
 
+    @Test fun `Migration 11 nach 12 legt Einkauf und gemerkte Namen an`() {
+        createAt(11) {}
+        val db = Room.databaseBuilder(context, VorratDatabase::class.java, DB)
+            .addMigrations(*VorratDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            runBlocking {
+                assertEquals(0, db.purchaseDraftDao().getAll().size)
+                db.purchaseDraftDao().upsertAll(listOf(PurchaseDraftEntity("d1", 1, "{}")))
+                assertEquals(listOf("d1"), db.purchaseDraftDao().getAll().map { it.id })
+                db.shoppingAliasDao().upsert(ShoppingAliasEntity("milch", "p1", 2))
+                assertEquals("p1", db.shoppingAliasDao().getAll().single().productId)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
-        const val DB = "migration-test.db"
+        const val DB ="migration-test.db"
 
         /** Arbeitsverzeichnis der Unit-Tests ist das Modulverzeichnis (app/). */
         val SCHEMA_DIR = File("schemas/de.frelina.vorrat.data.db.VorratDatabase")

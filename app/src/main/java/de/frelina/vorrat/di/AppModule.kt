@@ -87,6 +87,8 @@ object AppModule {
         db.departmentAssignmentDao()
     @Provides fun mealPlanDao(db: VorratDatabase): de.frelina.vorrat.data.db.MealPlanDao = db.mealPlanDao()
     @Provides fun stapleDao(db: VorratDatabase): de.frelina.vorrat.data.db.StapleDao = db.stapleDao()
+    @Provides fun purchaseDraftDao(db: VorratDatabase): de.frelina.vorrat.data.db.PurchaseDraftDao = db.purchaseDraftDao()
+    @Provides fun shoppingAliasDao(db: VorratDatabase): de.frelina.vorrat.data.db.ShoppingAliasDao = db.shoppingAliasDao()
 
     @Provides
     @Singleton

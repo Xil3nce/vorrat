@@ -7,8 +7,10 @@ import de.frelina.vorrat.data.db.HistoryEventEntity
 import de.frelina.vorrat.data.db.LocationEntity
 import de.frelina.vorrat.data.db.MealPlanEntity
 import de.frelina.vorrat.data.db.ProductEntity
+import de.frelina.vorrat.data.db.PurchaseDraftEntity
 import de.frelina.vorrat.data.db.QuantityTypeEntity
 import de.frelina.vorrat.data.db.RecipeEntity
+import de.frelina.vorrat.data.db.ShoppingAliasEntity
 import de.frelina.vorrat.data.db.ShoppingItemEntity
 import de.frelina.vorrat.data.db.StapleEntity
 import de.frelina.vorrat.data.db.StockEntryEntity
@@ -35,6 +37,8 @@ class SyncApplier(private val db: VorratDatabase) {
         val products: List<ProductEntity> = emptyList(),
         val history: List<HistoryEventEntity> = emptyList(),
         val recipes: List<RecipeEntity> = emptyList(),
+        /** Bilder der übernommenen Einkaufs-Artikel (fehlende nachladen). */
+        val purchaseImages: List<String> = emptyList(),
     )
 
     private sealed interface Pending {
@@ -65,14 +69,15 @@ class SyncApplier(private val db: VorratDatabase) {
             when (change) {
                 is RemoteChange.Upsert -> {
                     val entity = toEntity(collection, change.id, change.data)
-                    if (entity != null) queue[change.id] = Pending.Upsert(entity)
+                    if (entity != null) queue[localKey(entity, change.id)] = Pending.Upsert(entity)
                 }
-                is RemoteChange.Removed -> queue[change.id] = Pending.Delete
+                is RemoteChange.Removed -> queue[localId(collection, change.id)] = Pending.Delete
             }
         }
         db.withTransaction {
             if (fullIds != null) {
-                localIds(collection).filter { it !in fullIds && queue[it] !is Pending.Upsert }
+                val remoteIds = fullIds.map { localId(collection, it) }.toSet()
+                localIds(collection).filter { it !in remoteIds && queue[it] !is Pending.Upsert }
                     .forEach { queue[it] = Pending.Delete }
             }
             flush()
@@ -92,8 +97,17 @@ class SyncApplier(private val db: VorratDatabase) {
         RemoteCollection.MEAL_PLAN -> RemoteMapper.mealPlan(id, data)
         RemoteCollection.STAPLES -> RemoteMapper.staple(id, data)
         RemoteCollection.HISTORY -> RemoteMapper.history(id, data)
+        RemoteCollection.PURCHASES -> RemoteMapper.purchase(id, data)
+        RemoteCollection.SHOPPING_ALIASES -> RemoteMapper.alias(id, data)
         RemoteCollection.IMAGES -> null
     }
+
+    /** Gemerkte Listennamen haben den URL-kodierten Schlüssel als Dokument-ID; lokal gilt der Schlüssel selbst. */
+    private fun localId(collection: RemoteCollection, docId: String): String =
+        if (collection == RemoteCollection.SHOPPING_ALIASES) RemoteMapper.aliasKeyFromDocId(docId) else docId
+
+    private fun localKey(entity: Any, docId: String): String =
+        if (entity is ShoppingAliasEntity) entity.key else docId
 
     private suspend fun localIds(collection: RemoteCollection): List<String> = when (collection) {
         RemoteCollection.UNITS -> db.unitDao().getIds()
@@ -108,6 +122,8 @@ class SyncApplier(private val db: VorratDatabase) {
         RemoteCollection.MEAL_PLAN -> db.mealPlanDao().getIds()
         RemoteCollection.STAPLES -> db.stapleDao().getIds()
         RemoteCollection.HISTORY -> db.historyDao().getIds()
+        RemoteCollection.PURCHASES -> db.purchaseDraftDao().getIds()
+        RemoteCollection.SHOPPING_ALIASES -> db.shoppingAliasDao().getIds()
         RemoteCollection.IMAGES -> emptyList()
     }
 
@@ -116,6 +132,7 @@ class SyncApplier(private val db: VorratDatabase) {
         val products = mutableListOf<ProductEntity>()
         val recipes = mutableListOf<RecipeEntity>()
         val history = mutableListOf<HistoryEventEntity>()
+        val purchaseImages = mutableListOf<String>()
         for (collection in RemoteCollection.DATA) {
             val queue = pending.getValue(collection)
             val it = queue.entries.iterator()
@@ -125,6 +142,7 @@ class SyncApplier(private val db: VorratDatabase) {
                     if (op.entity is ProductEntity) products += op.entity
                     if (op.entity is RecipeEntity) recipes += op.entity
                     if (op.entity is HistoryEventEntity) history += op.entity
+                    if (op.entity is PurchaseDraftEntity) RemoteMapper.purchaseImage(op.entity)?.let { purchaseImages += it }
                     it.remove()
                 }
             }
@@ -137,7 +155,7 @@ class SyncApplier(private val db: VorratDatabase) {
                 if (op == Pending.Delete && tryDelete(collection, id)) it.remove()
             }
         }
-        return Applied(products, history, recipes)
+        return Applied(products, history, recipes, purchaseImages)
     }
 
     private suspend fun tryUpsert(entity: Any): Boolean = when (entity) {
@@ -163,6 +181,8 @@ class SyncApplier(private val db: VorratDatabase) {
         is MealPlanEntity -> db.mealPlanDao().upsert(entity).let { true }
         is StapleEntity -> db.stapleDao().upsert(entity).let { true }
         is HistoryEventEntity -> db.historyDao().upsert(entity).let { true }
+        is PurchaseDraftEntity -> db.purchaseDraftDao().upsert(entity).let { true }
+        is ShoppingAliasEntity -> db.shoppingAliasDao().upsert(entity).let { true }
         else -> true
     }
 
@@ -175,6 +195,8 @@ class SyncApplier(private val db: VorratDatabase) {
         RemoteCollection.MEAL_PLAN -> db.mealPlanDao().deleteById(id).let { true }
         RemoteCollection.STAPLES -> db.stapleDao().deleteByKey(id).let { true }
         RemoteCollection.HISTORY -> db.historyDao().deleteById(id).let { true }
+        RemoteCollection.PURCHASES -> db.purchaseDraftDao().deleteById(id).let { true }
+        RemoteCollection.SHOPPING_ALIASES -> db.shoppingAliasDao().deleteByKey(id).let { true }
         // Bestandseinträge des Produkts entfernt der Fremdschlüssel (CASCADE).
         RemoteCollection.PRODUCTS -> db.productDao().deleteById(id).let { true }
         RemoteCollection.LOCATIONS ->

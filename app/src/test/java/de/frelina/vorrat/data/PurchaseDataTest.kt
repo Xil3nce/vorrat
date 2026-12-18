@@ -29,7 +29,7 @@ import java.util.UUID
 class PurchaseDataTest : DbTestBase() {
 
     private val file by lazy { File(context.cacheDir, "drafts-${UUID.randomUUID()}.json") }
-    private val store by lazy { PurchaseDraftStore(file) }
+    private val store by lazy { PurchaseDraftStore(db.purchaseDraftDao(), writer, images, file) }
     private val stockRepo get() = StockRepository(db, db.stockEntryDao(), db.productDao(), writer)
     private val shopping get() = ShoppingRepository(db.shoppingDao(), db.productDao(), db.stockEntryDao(), db.unitDao(), writer, images, aliases)
     private val committer
@@ -52,7 +52,7 @@ class PurchaseDataTest : DbTestBase() {
     @Test
     fun drafts_surviveRestart() = runBlocking {
         store.addScanned(PurchaseDraft(barcode = "42", name = "Reis"))
-        val reloaded = PurchaseDraftStore(file).all()
+        val reloaded = PurchaseDraftStore(db.purchaseDraftDao(), writer, images, file).all()
         assertEquals(listOf("Reis"), reloaded.map { it.name })
     }
 

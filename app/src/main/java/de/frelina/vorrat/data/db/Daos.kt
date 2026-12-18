@@ -484,3 +484,51 @@ interface StapleDao {
     @Query("DELETE FROM staples")
     suspend fun deleteAll()
 }
+
+@Dao
+interface PurchaseDraftDao {
+    @Query("SELECT * FROM purchase_drafts ORDER BY createdAt, id")
+    fun observeAll(): Flow<List<PurchaseDraftEntity>>
+
+    @Query("SELECT * FROM purchase_drafts ORDER BY createdAt, id")
+    suspend fun getAll(): List<PurchaseDraftEntity>
+
+    @Upsert
+    suspend fun upsert(draft: PurchaseDraftEntity)
+
+    @Upsert
+    suspend fun upsertAll(drafts: List<PurchaseDraftEntity>)
+
+    @Query("DELETE FROM purchase_drafts WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("SELECT id FROM purchase_drafts")
+    suspend fun getIds(): List<String>
+
+    @Query("DELETE FROM purchase_drafts")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface ShoppingAliasDao {
+    @Query("SELECT * FROM shopping_aliases")
+    fun observeAll(): Flow<List<ShoppingAliasEntity>>
+
+    @Query("SELECT * FROM shopping_aliases")
+    suspend fun getAll(): List<ShoppingAliasEntity>
+
+    @Upsert
+    suspend fun upsert(alias: ShoppingAliasEntity)
+
+    @Upsert
+    suspend fun upsertAll(aliases: List<ShoppingAliasEntity>)
+
+    @Query("DELETE FROM shopping_aliases WHERE `key` = :key")
+    suspend fun deleteByKey(key: String)
+
+    @Query("SELECT `key` FROM shopping_aliases")
+    suspend fun getIds(): List<String>
+
+    @Query("DELETE FROM shopping_aliases")
+    suspend fun deleteAll()
+}

@@ -21,6 +21,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DepartmentAssignmentEntity::class,
         MealPlanEntity::class,
         StapleEntity::class,
+        PurchaseDraftEntity::class,
+        ShoppingAliasEntity::class,
     ],
     version = VorratDatabase.VERSION,
     exportSchema = true,
@@ -40,16 +42,18 @@ abstract class VorratDatabase : RoomDatabase() {
     abstract fun departmentAssignmentDao(): DepartmentAssignmentDao
     abstract fun mealPlanDao(): MealPlanDao
     abstract fun stapleDao(): StapleDao
+    abstract fun purchaseDraftDao(): PurchaseDraftDao
+    abstract fun shoppingAliasDao(): ShoppingAliasDao
 
     companion object {
-        const val VERSION = 11
+        const val VERSION = 12
         const val NAME = "vorrat.db"
 
         /**
          * Alle Migrationen. Neue Schema-Versionen: VERSION erhöhen, Migration hier ergänzen,
          * exportiertes Schema (app/schemas) committen und einen MigrationTest schreiben.
          */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
 
         /** Startwerte für Einheiten und Menge-Arten beim ersten Anlegen der Datenbank. */
         val SEED_CALLBACK = object : Callback() {
@@ -298,5 +302,19 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
 val MIGRATION_10_11 = object : Migration(10, 11) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `recipes` ADD COLUMN `imagePath` TEXT")
+    }
+}
+
+/** v11 → v12: Einkauf (Mehrfachscan) und gemerkte Listennamen im Haushalt statt als Datei pro Gerät. */
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `purchase_drafts` (`id` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                "`data` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `shopping_aliases` (`key` TEXT NOT NULL, `productId` TEXT NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+        )
     }
 }

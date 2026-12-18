@@ -329,6 +329,7 @@ class BackupManager @Inject constructor(
             }
             val referenced = db.productDao().getAllImagePaths().toSet() +
                 db.lookupCacheDao().getAllImagePaths().toSet() + db.recipeDao().getAllImagePaths().toSet() +
+                db.purchaseDraftDao().getAll().mapNotNull(RemoteMapper::purchaseImage) +
                 (trash?.imagePaths() ?: emptySet())
             imageStore.deleteUnreferenced(referenced)
             remote.replaceAll(db, previousImages)
