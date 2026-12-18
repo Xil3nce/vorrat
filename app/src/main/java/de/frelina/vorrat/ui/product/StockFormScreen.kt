@@ -105,9 +105,20 @@ fun StockFormScreen(
     onDone: () -> Unit,
     /** Barcode-Scanner öffnen (Argument: Produktname für den Titel); null = kein Scan-Knopf. */
     onScanBarcode: ((String) -> Unit)? = null,
+    /** Scanner nach dem Laden einmal von selbst öffnen (z. B. "Barcode scannen" im Einkauf). */
+    autoScan: Boolean = false,
     viewModel: StockFormViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var autoScanDone by rememberSaveable { mutableStateOf(!autoScan) }
+    LaunchedEffect(state.loading) {
+        if (!state.loading && !autoScanDone) {
+            autoScanDone = true
+            if (onScanBarcode != null && state.mode == FormMode.NEW_PRODUCT && state.product.barcode.isBlank()) {
+                onScanBarcode(state.product.name)
+            }
+        }
+    }
     val locations by viewModel.locations.collectAsStateWithLifecycle()
     val units by viewModel.units.collectAsStateWithLifecycle()
     val types by viewModel.quantityTypes.collectAsStateWithLifecycle()
@@ -270,6 +281,17 @@ fun StockFormScreen(
         }
     }
 
+    state.barcodeConflict?.let { other ->
+        BarcodeConflictDialog(
+            other = other,
+            barcode = state.product.barcode,
+            canUseOther = state.mode == FormMode.NEW_PRODUCT,
+            onUseOther = viewModel::useConflictingProduct,
+            onTakeOver = viewModel::takeOverBarcode,
+            onDismiss = viewModel::dismissBarcodeConflict,
+        )
+    }
+
     state.mergeOffer?.let { offer ->
         AlertDialog(
             onDismissRequest = viewModel::dismissMerge,
@@ -288,6 +310,71 @@ fun StockFormScreen(
             dismissButton = { TextButton(onClick = viewModel::keepSeparate) { Text(stringResource(R.string.merge_keep_separate)) } },
         )
     }
+}
+
+/**
+ * Der Barcode gehört schon einem anderen Produkt: zeigt es (Bild, Name, Marke, Herkunft) und bietet an, dieses
+ * Produkt zu verwenden oder den Barcode für das eigene Produkt zu übernehmen.
+ */
+@Composable
+private fun BarcodeConflictDialog(
+    other: de.frelina.vorrat.data.db.ProductEntity,
+    barcode: String,
+    canUseOther: Boolean,
+    onUseOther: () -> Unit,
+    onTakeOver: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.barcode_conflict_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.barcode_conflict_text, barcode))
+                de.frelina.vorrat.ui.components.GlassCard(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        de.frelina.vorrat.ui.components.ProductImage(other.imagePath, 48.dp, name = other.name)
+                        Column(Modifier.weight(1f)) {
+                            Text(other.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            other.brand?.takeIf { it.isNotBlank() }?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = VorratTheme.colors.textSecondary)
+                            }
+                            Text(
+                                stringResource(
+                                    if (other.source == de.frelina.vorrat.data.db.ProductSource.OPEN_FOOD_FACTS) {
+                                        R.string.barcode_conflict_source_off
+                                    } else {
+                                        R.string.barcode_conflict_source_manual
+                                    },
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VorratTheme.colors.textTertiary,
+                            )
+                        }
+                    }
+                }
+                Text(
+                    stringResource(R.string.barcode_conflict_takeover_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = VorratTheme.colors.textSecondary,
+                )
+                if (canUseOther) {
+                    androidx.compose.material3.OutlinedButton(onClick = onUseOther, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.barcode_conflict_use_other))
+                    }
+                }
+                androidx.compose.material3.Button(onClick = onTakeOver, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.barcode_conflict_take_over))
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @Composable

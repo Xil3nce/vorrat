@@ -3,7 +3,6 @@ package de.frelina.vorrat.ui.shopping
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.offset
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
@@ -73,7 +72,7 @@ import androidx.compose.material.icons.automirrored.outlined.TrendingDown
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddShoppingCart
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Storefront
@@ -155,15 +154,15 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  * Einkaufsliste: oben Eingabe, darunter die Einträge – standardmäßig nach Abteilungen gruppiert (Reihenfolge wie
  * im Laden, im Haushalt gespeichert), sonst "Nachkaufen" (unter Mindestbestand, automatisch) und die manuell
  * hinzugefügten Einträge. Karten im Stil der Bestandsliste mit Produktbild. Antippen öffnet das Bearbeiten
- * (Bottom-Sheet mit allen Angaben des Eintrags), nach rechts wischen ("Gekauft") das Erfassen (ein Ort ist dabei nicht nötig), nach
- * links wischen hakt ab. Gruppiert lassen
+ * (Bottom-Sheet mit allen Angaben des Eintrags), nach rechts wischen ("Gekauft") legt den Artikel in den Einkauf
+ * (dort ergänzen und gesammelt in den Bestand übernehmen), nach links wischen hakt ab. Gruppiert lassen
  * sich Einträge per langem Drücken in eine andere Abteilung ziehen und Abteilungen am Griff verschieben.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShoppingScreen(
-    /** Erfassen nach dem Kauf: Produkt-ID (bekanntes Produkt) bzw. Listeneintrag. */
-    onBought: (productId: String?, shoppingItemId: String?, name: String) -> Unit,
+    /** Einkauf öffnen: gekaufte Artikel prüfen und in den Bestand übernehmen. */
+    onOpenPurchase: () -> Unit,
     onOpenDepartments: () -> Unit,
     onOpenMealPlan: () -> Unit,
     onOpenShopMode: () -> Unit,
@@ -200,19 +199,39 @@ fun ShoppingScreen(
         },
         floatingActionButton = {
             // Wie im Bestand: 8 dp nach unten versetzt (nur ~8 dp Abstand zur Navigationsleiste).
-            ExtendedFloatingActionButton(
+            de.frelina.vorrat.ui.components.AddFab(
                 onClick = { addDialog = true },
-                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.shopping_fab)) },
+                contentDescription = stringResource(R.string.shopping_fab),
                 modifier = Modifier.offset(y = 8.dp),
             )
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            if (state.inPurchase > 0) {
+                de.frelina.vorrat.ui.components.GlassBanner(
+                    icon = Icons.Outlined.ShoppingBag,
+                    text = pluralStringResource(R.plurals.shopping_in_purchase, state.inPurchase, state.inPurchase),
+                    actionLabel = stringResource(R.string.shopping_open_purchase),
+                    onAction = onOpenPurchase,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    color = VorratTheme.colors.info,
+                )
+            }
             if (!state.loading && !state.list.isEmpty) ShoppingSummary(state.list)
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
+                }
+                state.list.isEmpty && state.inPurchase > 0 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    de.frelina.vorrat.ui.components.EmptyState(
+                        icon = Icons.Outlined.ShoppingBag,
+                        title = stringResource(R.string.shopping_all_in_purchase_title),
+                        text = stringResource(R.string.shopping_all_in_purchase),
+                        primaryAction = de.frelina.vorrat.ui.components.EmptyStateAction(
+                            stringResource(R.string.shopping_open_purchase),
+                            onOpenPurchase,
+                        ),
+                    )
                 }
                 state.list.isEmpty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     de.frelina.vorrat.ui.components.EmptyState(
@@ -227,7 +246,7 @@ fun ShoppingScreen(
                 }
                 state.grouped -> GroupedList(
                     state = state,
-                    onBought = onBought,
+                    onBought = viewModel::toPurchase,
                     onCheck = viewModel::check,
                     onEdit = { editTarget = it },
                     onMoveToDepartment = viewModel::moveToDepartment,
@@ -245,7 +264,7 @@ fun ShoppingScreen(
                             ShortageRow(
                                 s,
                                 units = state.units,
-                                onBought = { onBought(s.product.id, null, s.product.name) },
+                                onBought = { viewModel.toPurchase(de.frelina.vorrat.domain.ShopMode.shortageKey(s.product.id), ShoppingPayload.Short(s)) },
                                 onChangeMinStock = { minStockTarget = s },
                                 modifier = Modifier.animateItem(),
                             )
@@ -258,7 +277,7 @@ fun ShoppingScreen(
                                 entry = e,
                                 onCheck = { viewModel.check(e.item.id) },
                                 onEdit = { editTarget = e },
-                                onBought = { onBought(e.item.productId, e.item.id, e.item.name) },
+                                onBought = { viewModel.toPurchase(de.frelina.vorrat.domain.ShopMode.itemKey(e.item.id), ShoppingPayload.Item(e)) },
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -424,7 +443,7 @@ private fun ChangeDepartmentDialog(
 @Composable
 private fun GroupedList(
     state: ShoppingUiState,
-    onBought: (productId: String?, shoppingItemId: String?, name: String) -> Unit,
+    onBought: (key: String, payload: ShoppingPayload) -> Unit,
     onCheck: (String) -> Unit,
     onEdit: (ShoppingEntry) -> Unit,
     onMoveToDepartment: (ShoppingPayload, String) -> Unit,
@@ -522,7 +541,7 @@ private fun GroupedList(
                         is ShoppingPayload.Short -> ShortageRow(
                             s = payload.shortage,
                             units = state.units,
-                            onBought = { onBought(payload.shortage.product.id, null, payload.shortage.product.name) },
+                            onBought = { onBought(row.key, payload) },
                             onChangeMinStock = { onChangeMinStock(payload.shortage) },
                             modifier = dragModifier,
                             onChangeDepartment = change,
@@ -531,7 +550,7 @@ private fun GroupedList(
                             entry = payload.entry,
                             onCheck = { onCheck(payload.entry.item.id) },
                             onEdit = { onEdit(payload.entry) },
-                            onBought = { onBought(payload.entry.item.productId, payload.entry.item.id, payload.entry.item.name) },
+                            onBought = { onBought(row.key, payload) },
                             modifier = dragModifier,
                             onChangeDepartment = change,
                         )
@@ -679,9 +698,13 @@ private fun ShortageRow(
     modifier: Modifier = Modifier,
     onChangeDepartment: (() -> Unit)? = null,
 ) {
-    val changeLabel = stringResource(R.string.shopping_change_department)
     val minStockLabel = stringResource(R.string.shopping_change_min_stock)
-    ShoppingCard(
+    SwipeableShoppingItem(
+        onCheck = null,
+        onBought = onBought,
+        onChangeDepartment = onChangeDepartment,
+        modifier = modifier,
+    ) { ShoppingCard(
         imagePath = s.product.imagePath,
         name = s.product.name,
         brand = s.product.brand,
@@ -695,11 +718,8 @@ private fun ShortageRow(
             }
         },
         onClick = onBought,
-        modifier = modifier.semantics {
-            customActions = listOfNotNull(
-                onChangeDepartment?.let { change -> CustomAccessibilityAction(changeLabel) { change(); true } },
-                CustomAccessibilityAction(minStockLabel) { onChangeMinStock(); true },
-            )
+        modifier = Modifier.semantics {
+            customActions = listOf(CustomAccessibilityAction(minStockLabel) { onChangeMinStock(); true })
         },
         highlighted = true,
         onChangeDepartment = onChangeDepartment,
@@ -716,7 +736,7 @@ private fun ShortageRow(
                 Icon(Icons.Outlined.AddShoppingCart, contentDescription = stringResource(R.string.shopping_bought_to_stock))
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -757,29 +777,18 @@ private fun ItemRow(
             onChangeDepartment = onChangeDepartment,
         ) {
             // Menge/Packung nur hier rechts; Antippen der Karte öffnet das Bearbeiten.
-            // Daneben ein sichtbarer Haken: Abhaken geht nicht nur über die (versteckte) Wischgeste.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AmountBadge(shoppingAmountText(entry.item))
-                IconButton(onClick = onCheck) {
-                    Icon(
-                        Icons.Outlined.RadioButtonUnchecked,
-                        contentDescription = stringResource(R.string.shopping_check_item, entry.item.name),
-                        tint = VorratTheme.colors.textSecondary,
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
-            }
+            AmountBadge(shoppingAmountText(entry.item))
         }
     }
 }
 
 /**
- * Wischgesten wie in der Bestandsliste: nach links abhaken (mit Rückgängig), nach rechts "Gekauft"
- * (öffnet das Erfassen, die Karte springt zurück). Für Screenreader als Bedienungshilfen-Aktionen.
+ * Wischgesten wie in der Bestandsliste: nach links abhaken (mit Rückgängig; nur ohne [onCheck] gesperrt), nach
+ * rechts "Gekauft" (legt den Artikel in den Einkauf). Für Screenreader als Bedienungshilfen-Aktionen.
  */
 @Composable
 private fun SwipeableShoppingItem(
-    onCheck: () -> Unit,
+    onCheck: (() -> Unit)?,
     onBought: () -> Unit,
     onChangeDepartment: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -797,17 +806,19 @@ private fun SwipeableShoppingItem(
             .clip(MaterialTheme.shapes.medium)
             .semantics {
                 customActions = listOfNotNull(
-                    CustomAccessibilityAction(checkLabel) { onCheck(); true },
+                    onCheck?.let { check -> CustomAccessibilityAction(checkLabel) { check(); true } },
                     CustomAccessibilityAction(boughtLabel) { onBought(); true },
                     onChangeDepartment?.let { change -> CustomAccessibilityAction(changeLabel) { change(); true } },
                 )
             },
+        enableDismissFromEndToStart = onCheck != null,
         backgroundContent = { SwipeBackground(swipeState.dismissDirection, checkLabel, boughtLabel) },
         onDismiss = { direction ->
             when (direction) {
-                SwipeToDismissBoxValue.EndToStart -> onCheck()
+                SwipeToDismissBoxValue.EndToStart -> onCheck?.invoke()
                 SwipeToDismissBoxValue.StartToEnd -> {
                     onBought()
+                    // Die Zeile verschwindet aus der Liste; springt zurück, falls sie doch bleibt.
                     scope.launch { swipeState.reset() }
                 }
                 SwipeToDismissBoxValue.Settled -> Unit

@@ -12,6 +12,9 @@ import de.frelina.vorrat.data.off.LookedUpProduct
 import de.frelina.vorrat.data.off.LookupErrorKind
 import de.frelina.vorrat.data.off.OpenFoodFactsSource
 import de.frelina.vorrat.data.off.SearchResult
+import de.frelina.vorrat.data.purchase.PurchaseDraft
+import de.frelina.vorrat.data.purchase.PurchaseDraftStore
+import de.frelina.vorrat.data.purchase.PurchaseLogic
 import de.frelina.vorrat.data.repo.ProductRepository
 import de.frelina.vorrat.data.repo.ProductSearchRepository
 import de.frelina.vorrat.data.repo.DepartmentRepository
@@ -28,6 +31,7 @@ import de.frelina.vorrat.domain.DepartmentResolver
 import de.frelina.vorrat.domain.ProductSuggest
 import de.frelina.vorrat.domain.Shortage
 import de.frelina.vorrat.domain.ShoppingBoard
+import de.frelina.vorrat.domain.ShopMode
 import de.frelina.vorrat.ui.components.UiMessage
 import de.frelina.vorrat.ui.components.UiMessages
 import kotlinx.coroutines.Job
@@ -69,6 +73,16 @@ data class ShoppingUiState(
     val assignments: Map<String, String> = emptyMap(),
     /** Flache Liste aus Überschriften und Einträgen. */
     val rows: List<BoardRow<ShoppingPayload>> = emptyList(),
+    /** Artikel im Einkauf (nach rechts gewischt, abgehakt im Einkaufsmodus oder gescannt). */
+    val inPurchase: Int = 0,
+)
+
+/** Einkaufsliste ohne die Einträge, die schon im Einkauf liegen (erscheinen nach dem Übernehmen nicht mehr). */
+internal fun withoutPurchased(list: ShoppingList, drafts: List<PurchaseDraft>): ShoppingList = ShoppingList(
+    shortages = list.shortages.filter { PurchaseLogic.forShoppingEntry(drafts, ShopMode.shortageKey(it.product.id), it.product.id).isEmpty() },
+    items = list.items.filter {
+        PurchaseLogic.forShoppingEntry(drafts, ShopMode.itemKey(it.item.id), it.item.productId ?: it.product?.id).isEmpty()
+    },
 )
 
 /** Im Hinzufügen-Dialog gewählter Treffer (eigenes Produkt oder Open Food Facts). */
@@ -125,6 +139,7 @@ class ShoppingViewModel @Inject constructor(
     private val search: ProductSearchRepository,
     private val productRepository: ProductRepository,
     private val draftFactory: ShopDraftFactory,
+    private val store: PurchaseDraftStore,
     catalogRepository: CatalogRepository,
 ) : ViewModel() {
 
@@ -170,14 +185,15 @@ class ShoppingViewModel @Inject constructor(
     }
 
     val state: StateFlow<ShoppingUiState> = combine(
-        repository.observe(),
+        combine(repository.observe(), store.drafts) { all, drafts -> withoutPurchased(all, drafts) to drafts.size },
         departmentRepository.observeDepartments(),
         departmentRepository.observeAssignments(),
         settings.groupShoppingByDepartment,
         catalogRepository.observeUnits(),
-    ) { list, stored, assignments, grouped, units ->
+    ) { (list, inPurchase), stored, assignments, grouped, units ->
         val departments = stored.ifEmpty { DepartmentDefaults.entities() }
         ShoppingUiState(
+            inPurchase = inPurchase,
             loading = false,
             list = list,
             grouped = grouped,
@@ -231,33 +247,34 @@ class ShoppingViewModel @Inject constructor(
         if (quantity >= 1) repository.setQuantity(id, quantity)
     }
 
-    /**
-     * Abhaken: Eintrag entfernen, mit Rückgängig. Freitext ohne bekanntes Produkt bietet stattdessen "In Einkauf":
-     * er landet wie im Einkaufsmodus abgehakt im Einkauf und lässt sich dort per Barcode ergänzen.
-     */
+    /** Abhaken: Eintrag entfernen, mit Rückgängig. */
     fun check(id: String) = viewModelScope.launch {
-        val item = repository.getById(id) ?: return@launch
-        val unknown = repository.productFor(item) == null
         val removed = repository.remove(id) ?: return@launch
         messages.show(
-            if (unknown) {
-                UiMessage(
-                    text = R.string.shopping_checked,
-                    args = listOf(removed.name),
-                    actionLabel = R.string.shopping_to_purchase,
-                    onAction = {
-                        draftFactory.addToPurchase(removed, null)
-                        messages.show(UiMessage(R.string.shopping_moved_to_purchase, listOf(removed.name)))
-                    },
-                )
-            } else {
-                UiMessage(
-                    text = R.string.shopping_checked,
-                    args = listOf(removed.name),
-                    actionLabel = R.string.action_undo,
-                    onAction = { repository.restore(removed) },
-                )
-            },
+            UiMessage(
+                text = R.string.shopping_checked,
+                args = listOf(removed.name),
+                actionLabel = R.string.action_undo,
+                onAction = { repository.restore(removed) },
+            ),
+        )
+    }
+
+    /**
+     * Nach rechts gewischt ("Gekauft"): Artikel in den Einkauf legen. Er verschwindet aus der Liste, lässt sich im
+     * Einkauf ergänzen (Barcode, Ablaufdatum, Ort) und wird von dort gesammelt in den Bestand übernommen.
+     */
+    fun toPurchase(key: String, payload: ShoppingPayload) = viewModelScope.launch {
+        val added = store.addChecked(draftFactory.forPayload(key, payload))
+        messages.show(
+            UiMessage(
+                text = R.string.shopping_moved_to_purchase,
+                args = listOf(payload.name),
+                actionLabel = R.string.action_undo,
+                onAction = {
+                    if (added) PurchaseLogic.forShoppingEntry(store.all(), key, null).forEach { store.remove(it.id) }
+                },
+            ),
         )
     }
 

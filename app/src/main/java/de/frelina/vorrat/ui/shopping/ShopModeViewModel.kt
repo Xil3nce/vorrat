@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.frelina.vorrat.R
-import de.frelina.vorrat.data.purchase.PurchaseDraft
 import de.frelina.vorrat.data.purchase.PurchaseDraftStore
 import de.frelina.vorrat.data.purchase.PurchaseLogic
 import de.frelina.vorrat.data.repo.CatalogRepository
@@ -76,7 +75,7 @@ class ShopModeViewModel @Inject constructor(
     /** Abhaken: Artikel in den Einkauf legen. */
     fun check(row: BoardRow<ShoppingPayload>) = viewModelScope.launch {
         val payload = row.payload ?: return@launch
-        store.addChecked(buildDraft(row.key, payload))
+        store.addChecked(draftFactory.forPayload(row.key, payload))
     }
 
     /** Haken entfernen: Artikel wieder aus dem Einkauf nehmen (mit Rückgängig). */
@@ -95,24 +94,6 @@ class ShopModeViewModel @Inject constructor(
                 onAction = { positions.forEach { (draft, index) -> store.restore(draft, index) } },
                 tone = MessageTone.INFO,
             ),
-        )
-    }
-
-    private suspend fun buildDraft(key: String, payload: ShoppingPayload): PurchaseDraft {
-        val item = (payload as? ShoppingPayload.Item)?.entry?.item
-        return draftFactory.build(
-            key = key,
-            product = when (payload) {
-                is ShoppingPayload.Short -> payload.shortage.product
-                is ShoppingPayload.Item -> payload.entry.product
-            },
-            name = payload.name,
-            quantity = when (payload) {
-                is ShoppingPayload.Short -> payload.shortage.missing
-                is ShoppingPayload.Item -> payload.entry.item.quantity
-            },
-            packageSize = item?.packageSize,
-            unitSymbol = item?.unitSymbol,
         )
     }
 }

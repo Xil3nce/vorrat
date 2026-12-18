@@ -1,7 +1,6 @@
 package de.frelina.vorrat.ui.shopping
 
 import de.frelina.vorrat.data.db.ProductEntity
-import de.frelina.vorrat.data.db.ShoppingItemEntity
 import de.frelina.vorrat.data.purchase.PurchaseDraft
 import de.frelina.vorrat.data.purchase.PurchaseDraftStore
 import de.frelina.vorrat.data.repo.CatalogRepository
@@ -14,7 +13,7 @@ import javax.inject.Inject
 
 /**
  * Baut aus einem Eintrag der Einkaufsliste einen Artikel für den Einkauf ("+ Bestand") – im Einkaufsmodus beim
- * Abhaken und in der normalen Liste über "In Einkauf".
+ * Abhaken und in der normalen Liste beim Wischen nach rechts.
  */
 class ShopDraftFactory @Inject constructor(
     private val store: PurchaseDraftStore,
@@ -51,8 +50,22 @@ class ShopDraftFactory @Inject constructor(
         )
     }
 
-    /** Manuellen Listeneintrag (schon von der Liste genommen) in den Einkauf legen; true = neu angelegt. */
-    suspend fun addToPurchase(item: ShoppingItemEntity, product: ProductEntity?): Boolean = store.addChecked(
-        build(ShopMode.itemKey(item.id), product, item.name, item.quantity, item.packageSize, item.unitSymbol),
-    )
+    /** Artikel aus Einkaufsliste bzw. Einkaufsmodus ([key] = Schlüssel der Zeile, "s-…"/"i-…") für den Einkauf. */
+    suspend fun forPayload(key: String, payload: ShoppingPayload): PurchaseDraft {
+        val item = (payload as? ShoppingPayload.Item)?.entry?.item
+        return build(
+            key = key,
+            product = when (payload) {
+                is ShoppingPayload.Short -> payload.shortage.product
+                is ShoppingPayload.Item -> payload.entry.product
+            },
+            name = payload.name,
+            quantity = when (payload) {
+                is ShoppingPayload.Short -> payload.shortage.missing
+                is ShoppingPayload.Item -> payload.entry.item.quantity
+            },
+            packageSize = item?.packageSize,
+            unitSymbol = item?.unitSymbol,
+        )
+    }
 }

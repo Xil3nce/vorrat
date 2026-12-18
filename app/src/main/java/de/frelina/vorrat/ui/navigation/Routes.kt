@@ -47,9 +47,9 @@ import kotlinx.serialization.Serializable
     val nfcTagId: String? = null,
     /** Artikel aus dem Einkauf ("+ Bestand") ergänzen – gespeichert wird in den Einkauf, nicht in den Bestand. */
     val draftId: String? = null,
+    /** Gleich den Barcode-Scanner öffnen (Artikel im Einkauf, der nur einen Namen hat). */
+    val scanFirst: Boolean = false,
 )
-/** Artikel der Einkaufsliste als gekauft erfassen: erst Barcode scannen, ohne Barcode manuell anlegen. */
-@Serializable data class BoughtScanRoute(val shoppingItemId: String, val name: String)
 /** Barcode für das offene Formular scannen (z. B. nur mit Namen abgehakter Artikel); Ergebnis geht ans Formular zurück. */
 @Serializable data class BarcodeScanRoute(val name: String)
 /** Einkauf ("+ Bestand"): gescannte Artikel prüfen und in den Bestand übernehmen. */

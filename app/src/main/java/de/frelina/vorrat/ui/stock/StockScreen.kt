@@ -55,7 +55,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material.icons.outlined.Edit
@@ -170,10 +169,9 @@ fun StockScreen(
         },
         floatingActionButton = {
             // 8 dp nach unten versetzt: nur ~8 dp Abstand zur Navigationsleiste (Scaffold lässt 16 dp).
-            ExtendedFloatingActionButton(
+            de.frelina.vorrat.ui.components.AddFab(
                 onClick = { addSheet = true },
-                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.stock_add)) },
+                contentDescription = stringResource(R.string.stock_add),
                 modifier = Modifier.offset(y = 8.dp),
             )
         },

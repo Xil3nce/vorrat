@@ -15,7 +15,6 @@
     <string name="shopping_add_next">Weiterer</string>
     <string name="shopping_add_series_hint">Eingabetaste fügt hinzu – gleich den nächsten eintippen</string>
     <string name="shopping_add_series_done">„%1$s“ steht auf der Liste</string>
-    <string name="shopping_check_item">„%1$s“ abhaken</string>
     <string name="bought_scan_title">„%1$s“ gekauft</string>
     <string name="bought_scan_hint">Barcode des gekauften Artikels in den Rahmen halten – die Produktdaten werden dann vorausgefüllt.</string>
     <string name="bought_scan_manual">Ohne Barcode – manuell anlegen</string>
@@ -37,12 +36,12 @@
     <string name="shopping_empty_title">Alles erledigt</string>
     <string name="shopping_empty">Neue Artikel kannst du hier eintragen. Mit einem Mindestbestand kommen Produkte automatisch auf die Liste.</string>
     <string name="shopping_empty_add">Artikel hinzufügen</string>
-    <string name="shopping_fab">Artikel</string>
+    <string name="shopping_fab">Artikel hinzufügen</string>
     <string name="shopping_section_shortage">Nachkaufen (unter Mindestbestand)</string>
     <string name="shopping_section_items">Auf der Liste</string>
     <string name="shopping_shortage_detail" tools:ignore="PluralsCandidate">Vorrat %1$d von %2$d – es fehlen %3$d</string>
     <string name="shopping_bought">Gekauft</string>
-    <string name="shopping_bought_to_stock">Gekauft – zum Bestand hinzufügen</string>
+    <string name="shopping_bought_to_stock">Gekauft – in den Einkauf legen</string>
     <string name="shopping_quantity">%1$d×</string>
     <string name="shopping_free_text">Freitext – noch kein Produkt</string>
     <string name="shopping_swipe_check">Abhaken</string>
@@ -81,8 +80,14 @@
         <item quantity="other">%d selbst hinzugefügt</item>
     </plurals>
     <string name="shopping_checked">„%1$s“ abgehakt</string>
-    <string name="shopping_to_purchase">In Einkauf</string>
-    <string name="shopping_moved_to_purchase">„%1$s“ liegt im Einkauf – dort per Barcode ergänzen und in den Bestand übernehmen</string>
+    <string name="shopping_moved_to_purchase">„%1$s“ liegt im Einkauf</string>
+    <plurals name="shopping_in_purchase">
+        <item quantity="one">%d Artikel im Einkauf – ergänzen und in den Bestand übernehmen</item>
+        <item quantity="other">%d Artikel im Einkauf – ergänzen und in den Bestand übernehmen</item>
+    </plurals>
+    <string name="shopping_open_purchase">Öffnen</string>
+    <string name="shopping_all_in_purchase_title">Alles im Einkauf</string>
+    <string name="shopping_all_in_purchase">Alle Artikel liegen im Einkauf. Dort Barcodes scannen, Details ergänzen und alles mit einem Tipp in den Bestand übernehmen.</string>
     <string name="shopping_removed_after_purchase">Gespeichert – von der Einkaufsliste genommen</string>
     <string name="shopping_add_product">Auf die Einkaufsliste</string>
     <string name="shopping_add_short">Einkaufsliste</string>
@@ -130,6 +135,13 @@
     <string name="error_duplicate_name">Dieser Name ist bereits vergeben.</string>
     <string name="error_duplicate_symbol">Dieses Kürzel ist bereits vergeben.</string>
     <string name="error_duplicate_barcode">Ein Produkt mit diesem Barcode existiert bereits.</string>
+    <string name="barcode_conflict_title">Barcode wird schon verwendet</string>
+    <string name="barcode_conflict_text">Der Barcode %1$s gehört bereits zu diesem Produkt:</string>
+    <string name="barcode_conflict_source_off">aus Open Food Facts</string>
+    <string name="barcode_conflict_source_manual">selbst angelegt</string>
+    <string name="barcode_conflict_takeover_hint">Stimmen die Daten aus Open Food Facts nicht, übernimm den Barcode: Das andere Produkt behält seinen Bestand, verliert aber den Barcode. Beim Scannen erscheint danach dein Produkt.</string>
+    <string name="barcode_conflict_use_other">Dieses Produkt verwenden</string>
+    <string name="barcode_conflict_take_over">Barcode für mein Produkt übernehmen</string>
 
     <!-- Bestand -->
     <string name="stock_title">Bestand</string>
@@ -314,8 +326,9 @@
     <string name="purchase_added_more">%1$s: jetzt %2$d× im Einkauf</string>
     <string name="purchase_title">Einkauf</string>
     <string name="purchase_edit_title">Einkauf: Artikel ergänzen</string>
-    <string name="purchase_empty">Noch keine Artikel gescannt. Im Scanner „+ Bestand“ wählen und die Einkäufe nacheinander scannen.</string>
-    <string name="purchase_hint">Antippen zum Ergänzen der Details, nach links wischen zum Entfernen.</string>
+    <string name="purchase_empty">Noch nichts im Einkauf. Auf der Einkaufsliste gekaufte Artikel nach rechts wischen oder im Scanner „+ Bestand“ wählen und die Einkäufe scannen.</string>
+    <string name="purchase_scan_item">Barcode scannen</string>
+    <string name="purchase_hint">Antippen zum Ergänzen der Details, nach links wischen zum Entfernen. Wenn alles passt, unten in den Bestand übernehmen.</string>
     <string name="purchase_commit_count">In Bestand übernehmen (%1$d)</string>
     <string name="purchase_item_incomplete">Angaben fehlen – antippen zum Ergänzen</string>
     <string name="purchase_removed">Artikel aus dem Einkauf entfernt</string>

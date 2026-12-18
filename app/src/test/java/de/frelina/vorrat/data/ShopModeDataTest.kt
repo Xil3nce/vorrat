@@ -12,6 +12,7 @@ import de.frelina.vorrat.domain.ShopMode
 import de.frelina.vorrat.stockItem
 import de.frelina.vorrat.ui.product.isComplete
 import de.frelina.vorrat.ui.purchase.PurchaseCommitter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -185,5 +186,37 @@ class ShopModeDataTest : DbTestBase() {
         // Scan eines abgehakten bekannten Produkts wird ohnehin zugeordnet: keine Nachfrage.
         val nutellaScan = PurchaseDraft(barcode = nutella.barcode, productId = nutella.id, name = nutella.name, quantityTypeId = type)
         assertTrue(PurchaseLogic.linkCandidates(store.all(), nutellaScan).isEmpty())
+    }
+
+    @Test
+    fun swipedToPurchase_leavesTheListUntilCommitted() = runBlocking {
+        val type = stck()
+        val nutella = db.productDao().getById(product())!!
+        val tomatoes = shopping.addText("Tomaten")!!
+        shopping.addProduct(nutella, quantity = 1)
+        store.addChecked(ShopMode.draft(ShopMode.itemKey(tomatoes.id), null, tomatoes.name, 1, null, null, noPlace, type))
+
+        val visible = de.frelina.vorrat.ui.shopping.withoutPurchased(shopping.observe().first(), store.all())
+
+        assertEquals(listOf("Nutella"), visible.items.map { it.item.name })
+        // Noch nicht übernommen: der Eintrag steht weiter in der Datenbank.
+        assertEquals(2, db.shoppingDao().getAll().size)
+    }
+
+    @Test
+    fun barcodeTakenOver_fromWrongOffProduct_manualProductWinsTheScan() = runBlocking {
+        val barcode = "4003171002855"
+        val products = ProductRepository(db.productDao(), images, writer)
+        val wrong = db.productDao().getById(product(name = "Falsch aus OFF", barcode = barcode))!!
+        entry(wrong.id, location())
+
+        // "Barcode für mein Produkt übernehmen": das andere Produkt verliert nur den Barcode.
+        products.update(wrong.copy(barcode = null))
+        val mine = wrong.copy(id = java.util.UUID.randomUUID().toString(), name = "Mein Produkt", barcode = barcode, source = de.frelina.vorrat.data.db.ProductSource.MANUAL)
+        db.productDao().insert(mine)
+
+        assertEquals(mine.id, products.getByBarcode(barcode)?.id)
+        assertNull(db.productDao().getById(wrong.id)!!.barcode)
+        assertEquals(1, db.stockEntryDao().getEntriesForProduct(wrong.id).size)
     }
 }

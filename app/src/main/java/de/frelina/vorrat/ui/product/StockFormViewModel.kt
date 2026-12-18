@@ -68,6 +68,8 @@ data class StockFormState(
     val mergeOffer: MergeOffer? = null,
     /** Selbst Eingefrorenes erfassen: vereinfachter Produktteil (nur Name, Bild). */
     val frozenMode: Boolean = false,
+    /** Der eingegebene Barcode gehört schon diesem Produkt → Nutzer fragen (verwenden oder Barcode übernehmen). */
+    val barcodeConflict: ProductEntity? = null,
 )
 
 /** [entry] (validiert, noch nicht gespeichert) hat dieselben Daten wie der bestehende Eintrag [target]. */
@@ -263,6 +265,7 @@ class StockFormViewModel @Inject constructor(
         val (entryForm, entry) = s.entry.validate(entryId = id)
         _state.update { it.copy(product = productForm, entry = entryForm) }
         if ((newProduct && fields == null) || entry == null) return
+        if (newProduct && offerBarcodeConflict(fields?.barcode)) return
         val switched = s.existingProduct?.takeIf { !newProduct && draft.productId != it.id }
         val updated = draft.withForms(product = if (newProduct) s.product else null, entry = s.entry).let { d ->
             when {
@@ -469,10 +472,7 @@ class StockFormViewModel @Inject constructor(
                 return
             }
         }
-        if (fields.barcode != null && productRepository.getByBarcode(fields.barcode) != null) {
-            _state.update { it.copy(product = it.product.copy(barcodeDuplicate = true)) }
-            return
-        }
+        if (offerBarcodeConflict(fields.barcode)) return
         val image = if (imageFromCache) s.product.imagePath?.let { imageStore.copy(it) } else s.product.imagePath
         val source = if (s.prefilledFromOff) ProductSource.OPEN_FOOD_FACTS else ProductSource.MANUAL
         val product = fields.toNewEntity(image, source, System.currentTimeMillis())
@@ -501,6 +501,53 @@ class StockFormViewModel @Inject constructor(
         stockRepository.updateEntry(entry)
         finish()
     }
+
+    /**
+     * Gehört [barcode] schon einem anderen Produkt (z. B. falsch aus Open Food Facts übernommen), wird nachgefragt:
+     * dieses Produkt verwenden oder den Barcode übernehmen (true = Speichern wartet auf Antwort).
+     */
+    private suspend fun offerBarcodeConflict(barcode: String?, ownId: String? = null): Boolean {
+        if (barcode == null) return false
+        val other = productRepository.getByBarcode(barcode)?.takeIf { it.id != ownId } ?: return false
+        _state.update { it.copy(barcodeConflict = other) }
+        return true
+    }
+
+    /**
+     * Antwort "Dieses Produkt verwenden": statt eines neuen Produkts wird für das vorhandene erfasst. Bestandsangaben
+     * (Anzahl, Ort, Ablaufdatum) bleiben; gespeichert wird erst mit dem nächsten Tippen auf "Speichern".
+     */
+    fun useConflictingProduct() = viewModelScope.launch {
+        val other = _state.value.barcodeConflict ?: return@launch
+        if (_state.value.mode != FormMode.NEW_PRODUCT) return@launch
+        discardPendingImage()
+        imageFromCache = false
+        _state.update {
+            it.copy(
+                mode = FormMode.EXISTING_PRODUCT,
+                existingProduct = other,
+                barcodeConflict = null,
+                prefilledFromOff = false,
+                lookupError = null,
+                lookupNotFound = false,
+            )
+        }
+    }
+
+    /**
+     * Antwort "Barcode übernehmen": das andere Produkt verliert den Barcode (bleibt mit seinem Bestand erhalten),
+     * dann wird wie gewohnt gespeichert. Beim Scannen gewinnt danach dieses Produkt – eigene Produkte gehen
+     * immer vor Open Food Facts.
+     */
+    fun takeOverBarcode() = viewModelScope.launch {
+        val other = _state.value.barcodeConflict ?: return@launch
+        _state.update { it.copy(barcodeConflict = null) }
+        productRepository.update(other.copy(barcode = null))
+        save().join()
+    }
+
+    /** Dialog abgebrochen: nichts speichern, der Barcode bleibt im Formular zum Ändern. */
+    fun dismissBarcodeConflict() = _state.update { it.copy(barcodeConflict = null) }
 
     /** Gibt es schon einen Eintrag mit denselben Daten, wird nachgefragt (true = Speichern wartet auf Antwort). */
     private suspend fun offerMerge(entry: StockEntryEntity): Boolean {
@@ -541,13 +588,7 @@ class StockFormViewModel @Inject constructor(
         val (productForm, fields) = s.product.validate()
         _state.update { it.copy(product = productForm) }
         if (fields == null) return
-        if (fields.barcode != null) {
-            val other = productRepository.getByBarcode(fields.barcode)
-            if (other != null && other.id != product.id) {
-                _state.update { it.copy(product = it.product.copy(barcodeDuplicate = true)) }
-                return
-            }
-        }
+        if (offerBarcodeConflict(fields.barcode, ownId = product.id)) return
         productRepository.update(fields.applyTo(product, s.product.imagePath))
         pendingImage = null
         finish()

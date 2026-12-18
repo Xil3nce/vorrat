@@ -20,6 +20,10 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -59,6 +63,8 @@ import java.time.LocalDate
 fun PurchaseScreen(
     onBack: () -> Unit,
     onOpenDraft: (String) -> Unit,
+    /** Artikel, der nur einen Namen hat: Formular öffnen und gleich den Barcode scannen. */
+    onScanDraft: (String) -> Unit,
     viewModel: PurchaseViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -139,6 +145,16 @@ fun PurchaseScreen(
                     SwipeToDelete(onDelete = { viewModel.remove(row.draft.id) }, modifier = Modifier.animateItem()) {
                         Column {
                             StockItemCard(item, today, leadDays, onClick = { onOpenDraft(row.draft.id) })
+                            if (row.draft.productId == null && row.draft.barcode == null) {
+                                OutlinedButton(
+                                    onClick = { onScanDraft(row.draft.id) },
+                                    modifier = Modifier.padding(start = 8.dp, top = 6.dp),
+                                ) {
+                                    Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.purchase_scan_item))
+                                }
+                            }
                             if (!row.complete) {
                                 Row(
                                     Modifier.padding(start = 14.dp, top = 6.dp),

@@ -30,7 +30,6 @@ import de.frelina.vorrat.ui.components.SectionLabel
 import de.frelina.vorrat.ui.theme.VorratTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -85,10 +84,9 @@ fun RecipesScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            de.frelina.vorrat.ui.components.AddFab(
                 onClick = onAddRecipe,
-                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.recipe_add)) },
+                contentDescription = stringResource(R.string.recipe_add),
             )
         },
     ) { padding ->
