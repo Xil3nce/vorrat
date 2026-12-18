@@ -11,10 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import de.frelina.vorrat.ui.components.GlassBanner
 import de.frelina.vorrat.ui.components.GlassCard
 import de.frelina.vorrat.ui.components.GlassIconButton
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.ui.semantics.Role
 import de.frelina.vorrat.ui.components.SegmentRing
 import de.frelina.vorrat.ui.theme.VorratTheme
 import de.frelina.vorrat.domain.StockQueries
@@ -392,19 +389,23 @@ private fun OverviewCard(state: StockUiState, onFilter: (StockFilter) -> Unit, m
                     )
                 }
             }
-            Column(Modifier.weight(1f)) {
-                OverviewLine(
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OverviewChip(
                     colors.accent,
                     pluralStringResource(R.plurals.stock_overview_ok, ok, ok),
                     // "Gut haltbar" ist kein eigener Filter: setzt auf "Alle" zurück und wird nie hinterlegt.
                     selected = false,
                 ) { onFilter(StockFilter.ALL) }
-                OverviewLine(
+                OverviewChip(
                     colors.warning,
                     pluralStringResource(R.plurals.stock_overview_soon, state.soonCount, state.soonCount),
                     selected = state.filter == StockFilter.SOON,
                 ) { onFilter(StockFilter.SOON) }
-                OverviewLine(
+                OverviewChip(
                     colors.danger,
                     pluralStringResource(R.plurals.stock_overview_expired, state.expiredCount, state.expiredCount),
                     selected = state.filter == StockFilter.EXPIRED,
@@ -414,27 +415,15 @@ private fun OverviewCard(state: StockUiState, onFilter: (StockFilter) -> Unit, m
     }
 }
 
-/** Zeile der Übersicht: filtert beim Antippen; der aktive Filter ist hinterlegt. Kompakt (26 dp), damit die Liste mehr Platz hat. */
+/** Filter-Chip der Übersicht: Farbpunkt + Text; der aktive Filter ist ausgewählt. Touch-Ziel 48 dp (Material-Standard). */
 @Composable
-private fun OverviewLine(color: Color, text: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 26.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) VorratTheme.colors.glassStrong else Color.Transparent)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (selected) FontWeight.SemiBold else null,
-            modifier = Modifier.padding(start = 10.dp),
-        )
-    }
+private fun OverviewChip(color: Color, text: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text, maxLines = 1) },
+        leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(color)) },
+    )
 }
 
 @Composable
