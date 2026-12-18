@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -248,7 +249,7 @@ fun ScanScreen(
 
         // ---------------- Ergebnis (füllt den Platz dazwischen)
         when (val s = state) {
-            ScanUiState.Idle, is ScanUiState.PurchaseExpiry -> Unit
+            ScanUiState.Idle, is ScanUiState.PurchaseExpiry, is ScanUiState.PurchaseLink -> Unit
             is ScanUiState.Loading -> if (!purchase && !consume) GlassCard(Modifier.fillMaxWidth().weight(1f), shape = MaterialTheme.shapes.large) {
                 Column(
                     Modifier.fillMaxSize(),
@@ -350,6 +351,14 @@ fun ScanScreen(
         }
     }
 
+    (state as? ScanUiState.PurchaseLink)?.let { link ->
+        PurchaseLinkDialog(
+            productName = link.outcome.displayName ?: stringResource(R.string.scan_unknown_product, link.outcome.barcode),
+            candidates = link.candidates.map { it.id to it.name },
+            onChoose = viewModel::chooseLink,
+            onDismiss = viewModel::cancelPurchase,
+        )
+    }
     (state as? ScanUiState.PurchaseExpiry)?.outcome?.let { outcome ->
         de.frelina.vorrat.ui.components.ExpiryScanDialog(
             title = stringResource(
@@ -842,5 +851,36 @@ private fun ExistingEntryDialog(
                 TextButton(onClick = onNewEntry) { Text(stringResource(R.string.scan_existing_new_entry)) }
             }
         },
+    )
+}
+
+/**
+ * "+ Bestand": Der gescannte Artikel passt zu keinem abgehakten Eintrag, aber es gibt nur mit Namen abgehakte
+ * ("Milch") – fragen, ob er einen davon ergänzt, statt einen zweiten Artikel (und später ein doppeltes Produkt) anzulegen.
+ */
+@Composable
+private fun PurchaseLinkDialog(
+    productName: String,
+    candidates: List<Pair<String, String>>,
+    onChoose: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.purchase_link_title, productName)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.purchase_link_text), style = MaterialTheme.typography.bodyMedium)
+                Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                    candidates.forEach { (id, name) ->
+                        OutlinedButton(onClick = { onChoose(id) }, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                            Text(stringResource(R.string.purchase_link_option, name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onChoose(null) }) { Text(stringResource(R.string.purchase_link_new)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

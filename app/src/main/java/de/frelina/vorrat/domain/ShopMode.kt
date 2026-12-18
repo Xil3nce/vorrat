@@ -85,6 +85,7 @@ object ShopMode {
         val size = (product?.packageSize ?: packageSize?.takeIf { unitId != null })?.takeIf { it.signum() > 0 }
         return PurchaseDraft(
             shoppingKey = key,
+            shoppingName = name.trim().takeIf { itemId(key) != null && it.isNotEmpty() },
             barcode = product?.barcode,
             productId = product?.id,
             name = product?.name ?: name.trim(),

@@ -27,9 +27,22 @@ object ShoppingLogic {
         }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.product.name })
     }
 
-    /** Freitext einem Produkt zuordnen, wenn der Name exakt (ohne Groß-/Kleinschreibung) passt. */
-    fun matchProduct(name: String, products: List<ProductEntity>): ProductEntity? {
+    /**
+     * Freitext einem Produkt zuordnen, wenn der Name exakt (ohne Groß-/Kleinschreibung) passt, sonst über einen
+     * gemerkten Namen ([aliases], Schlüssel aus [aliasKey] → Produkt-ID), unter dem das Produkt schon gekauft wurde.
+     */
+    fun matchProduct(name: String, products: List<ProductEntity>, aliases: Map<String, String> = emptyMap()): ProductEntity? {
         val n = name.trim()
-        return products.firstOrNull { it.name.trim().equals(n, ignoreCase = true) }
+        products.firstOrNull { it.name.trim().equals(n, ignoreCase = true) }?.let { return it }
+        val aliasId = aliasKey(n)?.let(aliases::get) ?: return null
+        return products.firstOrNull { it.id == aliasId }
     }
+
+    /** Schlüssel für einen gemerkten Freitext-Namen: getrimmt, Kleinbuchstaben, Leerraum vereinheitlicht; leer → null. */
+    fun aliasKey(name: String): String? =
+        name.trim().lowercase().replace(Regex("\\s+"), " ").takeIf { it.isNotEmpty() }
+
+    /** Gemerkte Namen ([aliasKey]) eines Produkts. */
+    fun aliasesOf(productId: String, aliases: Map<String, String>): Set<String> =
+        aliases.filterValues { it == productId }.keys
 }

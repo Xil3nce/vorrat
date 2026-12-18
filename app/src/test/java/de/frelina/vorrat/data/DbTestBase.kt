@@ -12,6 +12,7 @@ import de.frelina.vorrat.data.db.VorratDatabase
 import de.frelina.vorrat.data.household.Household
 import de.frelina.vorrat.data.household.HouseholdStore
 import de.frelina.vorrat.data.image.ImageStore
+import de.frelina.vorrat.data.repo.ShoppingAliasStore
 import de.frelina.vorrat.data.sync.RemoteWriter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,9 @@ abstract class DbTestBase {
     protected lateinit var householdStore: HouseholdStore
     protected lateinit var images: ImageStore
     protected lateinit var writer: RemoteWriter
+
+    /** Gemerkte Freitext-Namen der Einkaufsliste (eine Datei pro Test). */
+    protected lateinit var aliases: ShoppingAliasStore
     private lateinit var storeScope: CoroutineScope
 
     /** Ohne Haushalt (vor dem Onboarding) schreibt der RemoteWriter nichts. */
@@ -53,6 +57,7 @@ abstract class DbTestBase {
         if (withHousehold) runBlocking { householdStore.set(Household(HOUSEHOLD_ID, "ABCDE23456", "uid-test")) }
         images = ImageStore(File(context.cacheDir, "images-${UUID.randomUUID()}"))
         writer = RemoteWriter(remote, householdStore, images)
+        aliases = ShoppingAliasStore(File(context.cacheDir, "aliases-${UUID.randomUUID()}.json"))
     }
 
     @After

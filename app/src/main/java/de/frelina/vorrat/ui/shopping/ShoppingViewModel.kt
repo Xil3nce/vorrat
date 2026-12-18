@@ -124,6 +124,7 @@ class ShoppingViewModel @Inject constructor(
     private val messages: UiMessages,
     private val search: ProductSearchRepository,
     private val productRepository: ProductRepository,
+    private val draftFactory: ShopDraftFactory,
     catalogRepository: CatalogRepository,
 ) : ViewModel() {
 
@@ -230,16 +231,33 @@ class ShoppingViewModel @Inject constructor(
         if (quantity >= 1) repository.setQuantity(id, quantity)
     }
 
-    /** Abhaken: Eintrag entfernen, mit Rückgängig. */
+    /**
+     * Abhaken: Eintrag entfernen, mit Rückgängig. Freitext ohne bekanntes Produkt bietet stattdessen "In Einkauf":
+     * er landet wie im Einkaufsmodus abgehakt im Einkauf und lässt sich dort per Barcode ergänzen.
+     */
     fun check(id: String) = viewModelScope.launch {
+        val item = repository.getById(id) ?: return@launch
+        val unknown = repository.productFor(item) == null
         val removed = repository.remove(id) ?: return@launch
         messages.show(
-            UiMessage(
-                text = R.string.shopping_checked,
-                args = listOf(removed.name),
-                actionLabel = R.string.action_undo,
-                onAction = { repository.restore(removed) },
-            ),
+            if (unknown) {
+                UiMessage(
+                    text = R.string.shopping_checked,
+                    args = listOf(removed.name),
+                    actionLabel = R.string.shopping_to_purchase,
+                    onAction = {
+                        draftFactory.addToPurchase(removed, null)
+                        messages.show(UiMessage(R.string.shopping_moved_to_purchase, listOf(removed.name)))
+                    },
+                )
+            } else {
+                UiMessage(
+                    text = R.string.shopping_checked,
+                    args = listOf(removed.name),
+                    actionLabel = R.string.action_undo,
+                    onAction = { repository.restore(removed) },
+                )
+            },
         )
     }
 

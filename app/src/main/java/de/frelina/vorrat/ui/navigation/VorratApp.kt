@@ -330,7 +330,26 @@ fun VorratRoot(
                     onEditProduct = { navController.navigate(EditProductRoute(it)) },
                 )
             }
-            composable<AddStockRoute> { StockFormScreen(onDone = { navController.popBackStack() }) }
+            composable<AddStockRoute> {
+                StockFormScreen(
+                    onDone = { navController.popBackStack() },
+                    onScanBarcode = { name -> navController.navigate(BarcodeScanRoute(name)) },
+                )
+            }
+            composable<BarcodeScanRoute> { backStack ->
+                val route = backStack.toRoute<BarcodeScanRoute>()
+                de.frelina.vorrat.ui.scan.BoughtScanScreen(
+                    itemName = route.name,
+                    title = stringResource(R.string.form_scan_barcode_title),
+                    onBack = { navController.popBackStack() },
+                    onBarcode = { code ->
+                        navController.previousBackStackEntry?.savedStateHandle
+                            ?.set(de.frelina.vorrat.ui.product.StockFormViewModel.KEY_SCANNED_BARCODE, code)
+                        navController.popBackStack()
+                    },
+                    onManual = null,
+                )
+            }
             composable<EditEntryRoute> { StockFormScreen(onDone = { navController.popBackStack() }) }
             composable<DuplicateEntryRoute> { StockFormScreen(onDone = { navController.popBackStack() }) }
             composable<EditProductRoute> { StockFormScreen(onDone = { navController.popBackStack() }) }

@@ -61,9 +61,13 @@ class PurchaseCommitter @Inject constructor(
             stockRepository.addProductWithEntry(product, entry)
             product.id
         }
+        val itemId = draft.shoppingKey?.let(ShopMode::itemId)
+        // Freitext ("Milch") als dieses Produkt gekauft: Namen merken, damit er künftig gleich verknüpft wird.
+        val listName = draft.shoppingName ?: itemId?.let { shoppingRepository.getById(it) }?.name
+        listName?.let { shoppingRepository.rememberBoughtAs(it, productId) }
         shoppingRepository.removeForProduct(productId)
         // Im Einkaufsmodus abgehakt: der Listeneintrag ist erledigt, auch wenn sein Name nicht zum Produkt passt.
-        draft.shoppingKey?.let(ShopMode::itemId)?.let { shoppingRepository.remove(it) }
+        itemId?.let { shoppingRepository.remove(it) }
         return true
     }
 }

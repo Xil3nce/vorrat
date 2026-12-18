@@ -53,12 +53,14 @@ class ShoppingRepository @Inject constructor(
     private val unitDao: UnitDao,
     private val remote: RemoteWriter,
     private val imageStore: ImageStore,
+    private val aliasStore: ShoppingAliasStore,
 ) {
     fun observe(): Flow<ShoppingList> = combine(
         shoppingDao.observeAll(),
         productDao.observeAll(),
         stockDao.observeAllItems(),
-    ) { items, products, stock ->
+        aliasStore.aliases,
+    ) { items, products, stock, aliases ->
         val byId = products.associateBy { it.id }
         val shortages = ShoppingLogic.shortages(products, stock)
         val shortIds = shortages.map { it.product.id }.toSet()
@@ -66,13 +68,13 @@ class ShoppingRepository @Inject constructor(
             shortages = shortages,
             // Manuelle Einträge zu einem Produkt, das ohnehin unter Mindestbestand ist, nur einmal zeigen.
             items = items.filter { it.productId == null || it.productId !in shortIds }
-                // Freitext-Einträge, deren Name exakt zu einem Produkt passt, zeigen dessen Bild/Marke.
-                .map { ShoppingEntry(it, it.productId?.let(byId::get) ?: ShoppingLogic.matchProduct(it.name, products)) }
+                // Freitext-Einträge, deren Name exakt (oder als gemerkter Name) zu einem Produkt passt, zeigen dessen Bild/Marke.
+                .map { ShoppingEntry(it, it.productId?.let(byId::get) ?: ShoppingLogic.matchProduct(it.name, products, aliases)) }
                 .filter { it.item.productId != null || it.product == null || it.product.id !in shortIds },
         )
     }
 
-    /** Freitext hinzufügen; passt der Name exakt zu einem Produkt, wird es verknüpft. */
+    /** Freitext hinzufügen; passt der Name exakt (oder als gemerkter Name) zu einem Produkt, wird es verknüpft. */
     suspend fun addText(
         name: String,
         quantity: Int = 1,
@@ -80,7 +82,7 @@ class ShoppingRepository @Inject constructor(
         unitSymbol: String? = null,
     ): ShoppingItemEntity? {
         val trimmed = name.trim().take(RemoteMapper.MAX_TEXT).takeIf { it.isNotEmpty() } ?: return null
-        val product = ShoppingLogic.matchProduct(trimmed, productDao.getAll())
+        val product = ShoppingLogic.matchProduct(trimmed, productDao.getAll(), aliasStore.all())
         return if (product != null) addProduct(product, quantity, packageSize, unitSymbol)
         else insert(null, trimmed, quantity, packageSize, unitSymbol)
     }
@@ -95,7 +97,7 @@ class ShoppingRepository @Inject constructor(
         for (raw in names) {
             val name = raw.trim()
             if (name.isEmpty() || name.lowercase() in known) continue
-            val product = ShoppingLogic.matchProduct(name, productDao.getAll())
+            val product = ShoppingLogic.matchProduct(name, productDao.getAll(), aliasStore.all())
             if (product != null && isOnList(product.id)) continue
             addText(name) ?: continue
             known += name.lowercase()
@@ -115,7 +117,7 @@ class ShoppingRepository @Inject constructor(
         for (planned in items) {
             val name = planned.name.trim()
             if (name.isEmpty() || name.lowercase() in known) continue
-            val product = ShoppingLogic.matchProduct(name, productDao.getAll())
+            val product = ShoppingLogic.matchProduct(name, productDao.getAll(), aliasStore.all())
             if (product != null && isOnList(product.id)) continue
             val parsed = ShoppingAmount.parse(planned.amount)
             val item = addText(name, 1, parsed?.size, parsed?.unitSymbol) ?: continue
@@ -282,12 +284,28 @@ class ShoppingRepository @Inject constructor(
      */
     suspend fun removeForProduct(productId: String): List<ShoppingItemEntity> {
         val name = productDao.getById(productId)?.name?.trim()
+        val aliases = ShoppingLogic.aliasesOf(productId, aliasStore.all())
         val matches = shoppingDao.getAll().filter { item ->
             item.productId == productId ||
-                (item.productId == null && name != null && item.name.trim().equals(name, ignoreCase = true))
+                (item.productId == null && name != null && item.name.trim().equals(name, ignoreCase = true)) ||
+                (item.productId == null && ShoppingLogic.aliasKey(item.name) in aliases)
         }
         return matches.onEach { remove(it.id) }
     }
+
+    /**
+     * Listeneintrag mit dem Namen [listName] wurde als Produkt [productId] gekauft: Den Namen merken, damit derselbe
+     * Freitext künftig gleich mit dem Produkt verknüpft wird (nur wenn er nicht ohnehin dem Produktnamen entspricht).
+     */
+    suspend fun rememberBoughtAs(listName: String, productId: String) {
+        val productName = productDao.getById(productId)?.name ?: return
+        if (ShoppingLogic.aliasKey(listName) == ShoppingLogic.aliasKey(productName)) return
+        aliasStore.remember(listName, productId)
+    }
+
+    /** Produkt zu einem Listeneintrag: verknüpft, sonst über den Namen (exakt oder gemerkt); null = unbekannt. */
+    suspend fun productFor(item: ShoppingItemEntity): ProductEntity? =
+        item.productId?.let { productDao.getById(it) } ?: ShoppingLogic.matchProduct(item.name, productDao.getAll(), aliasStore.all())
 
     suspend fun isOnListManually(productId: String): Boolean = shoppingDao.getForProduct(productId).isNotEmpty()
 

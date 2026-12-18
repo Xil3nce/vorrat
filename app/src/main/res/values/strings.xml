@@ -77,6 +77,8 @@
         <item quantity="other">%d selbst hinzugefügt</item>
     </plurals>
     <string name="shopping_checked">„%1$s“ abgehakt</string>
+    <string name="shopping_to_purchase">In Einkauf</string>
+    <string name="shopping_moved_to_purchase">„%1$s“ liegt im Einkauf – dort per Barcode ergänzen und in den Bestand übernehmen</string>
     <string name="shopping_removed_after_purchase">Gespeichert – von der Einkaufsliste genommen</string>
     <string name="shopping_add_product">Auf die Einkaufsliste</string>
     <string name="shopping_add_short">Einkaufsliste</string>
@@ -301,6 +303,12 @@
     <string name="purchase_commit_count">In Bestand übernehmen (%1$d)</string>
     <string name="purchase_item_incomplete">Angaben fehlen – antippen zum Ergänzen</string>
     <string name="purchase_removed">Artikel aus dem Einkauf entfernt</string>
+    <string name="purchase_link_title">Gehört „%1$s“ zu einem abgehakten Artikel?</string>
+    <string name="purchase_link_text">Diese Artikel wurden nur mit Namen abgehakt. Wähle den passenden, damit er die Produktdaten bekommt und kein doppeltes Produkt entsteht.</string>
+    <string name="purchase_link_option">Zu „%1$s“</string>
+    <string name="purchase_link_new">Eigener Artikel</string>
+    <string name="form_scan_barcode">Barcode scannen – Produktdaten übernehmen</string>
+    <string name="form_scan_barcode_title">Barcode scannen</string>
     <string name="purchase_expiry_for">Ablaufdatum für %1$s</string>
     <plurals name="purchase_incomplete">
         <item quantity="one">%1$d Artikel ist unvollständig – bitte zuerst ergänzen.</item>

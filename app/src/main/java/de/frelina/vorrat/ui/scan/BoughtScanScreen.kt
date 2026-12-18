@@ -67,7 +67,10 @@ fun BoughtScanScreen(
     itemName: String,
     onBack: () -> Unit,
     onBarcode: (String) -> Unit,
-    onManual: () -> Unit,
+    /** null = kein Knopf "ohne Barcode" (z. B. beim Nachscannen aus dem Formular). */
+    onManual: (() -> Unit)?,
+    /** Eigener Titel; null = "„Name“ gekauft". */
+    title: String? = null,
 ) {
     val context = LocalContext.current
     var hasPermission by remember {
@@ -98,7 +101,7 @@ fun BoughtScanScreen(
             TopAppBar(
                 title = {
                     Text(
-                        stringResource(R.string.bought_scan_title, itemName),
+                        title ?: stringResource(R.string.bought_scan_title, itemName),
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -169,10 +172,12 @@ fun BoughtScanScreen(
                     )
                 }
             }
-            Button(onClick = onManual, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                Icon(Icons.Outlined.EditNote, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.bought_scan_manual))
+            if (onManual != null) {
+                Button(onClick = onManual, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                    Icon(Icons.Outlined.EditNote, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.bought_scan_manual))
+                }
             }
             TextButton(
                 onClick = { typeDialog = true },

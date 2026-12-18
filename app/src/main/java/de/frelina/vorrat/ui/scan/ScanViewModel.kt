@@ -39,8 +39,14 @@ sealed interface ScanUiState {
     data class Loading(val barcode: String) : ScanUiState
     data class Result(val outcome: ScanOutcome, val onShoppingList: Boolean = false) : ScanUiState
 
-    /** "+ Bestand": Produkt erkannt, jetzt wird das Ablaufdatum gescannt. */
-    data class PurchaseExpiry(val outcome: ScanOutcome) : ScanUiState
+    /**
+     * "+ Bestand": Produkt erkannt, jetzt wird das Ablaufdatum gescannt. [linkDraftId]: nur mit Namen abgehakter
+     * Artikel, den der Scan ergänzt (sonst entsteht ein eigener Artikel).
+     */
+    data class PurchaseExpiry(val outcome: ScanOutcome, val linkDraftId: String? = null) : ScanUiState
+
+    /** "+ Bestand": Gehört der Scan zu einem nur mit Namen abgehakten Artikel ([candidates])? */
+    data class PurchaseLink(val outcome: ScanOutcome, val candidates: List<PurchaseDraft>) : ScanUiState
 }
 
 /**
@@ -142,7 +148,10 @@ class ScanViewModel @Inject constructor(
             _state.value = ScanUiState.Loading(barcode)
             job = viewModelScope.launch {
                 val outcome = resolveForScan(barcode)
-                _state.value = ScanUiState.PurchaseExpiry(outcome)
+                // Nur mit Namen abgehakte Artikel ("Milch") lassen sich nicht automatisch zuordnen → nachfragen.
+                val candidates = PurchaseLogic.linkCandidates(purchaseDrafts.all(), buildDraft(outcome, null))
+                _state.value = if (candidates.isEmpty()) ScanUiState.PurchaseExpiry(outcome)
+                else ScanUiState.PurchaseLink(outcome, candidates)
                 loadImageLater(outcome)
             }
             return
@@ -187,10 +196,17 @@ class ScanViewModel @Inject constructor(
         )
     }
 
+    /** Antwort auf die Nachfrage: Scan ergänzt [draftId] (null = eigener Artikel), weiter zum Ablaufdatum. */
+    fun chooseLink(draftId: String?) {
+        val link = _state.value as? ScanUiState.PurchaseLink ?: return
+        _state.value = ScanUiState.PurchaseExpiry(link.outcome, draftId?.takeIf { id -> link.candidates.any { it.id == id } })
+    }
+
     /** "+ Bestand": Artikel mit Ablaufdatum ([expiry] = null: ohne) in den Einkauf übernehmen, weiter scannen. */
     fun addToPurchase(expiry: LocalDate?) = viewModelScope.launch {
-        val outcome = (_state.value as? ScanUiState.PurchaseExpiry)?.outcome ?: return@launch
-        val draft = purchaseDrafts.addScanned(buildDraft(outcome, expiry))
+        val expiryState = _state.value as? ScanUiState.PurchaseExpiry ?: return@launch
+        val outcome = expiryState.outcome
+        val draft = purchaseDrafts.addScanned(buildDraft(outcome, expiry), linkTo = expiryState.linkDraftId)
         lastPurchase = outcome.barcode to System.currentTimeMillis()
         _state.value = ScanUiState.Idle
         val count = draft.quantity.toIntOrNull() ?: 1
@@ -206,7 +222,11 @@ class ScanViewModel @Inject constructor(
 
     /** Ablaufdatum-Scan abgebrochen: Artikel nicht übernehmen. */
     fun cancelPurchase() {
-        (_state.value as? ScanUiState.PurchaseExpiry)?.let { lastPurchase = it.outcome.barcode to System.currentTimeMillis() }
+        when (val s = _state.value) {
+            is ScanUiState.PurchaseExpiry -> lastPurchase = s.outcome.barcode to System.currentTimeMillis()
+            is ScanUiState.PurchaseLink -> lastPurchase = s.outcome.barcode to System.currentTimeMillis()
+            else -> Unit
+        }
         rescan()
     }
 

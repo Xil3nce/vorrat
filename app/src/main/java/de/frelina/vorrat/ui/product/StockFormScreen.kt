@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.outlined.WrongLocation
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -101,6 +103,8 @@ import java.io.File
 @Composable
 fun StockFormScreen(
     onDone: () -> Unit,
+    /** Barcode-Scanner öffnen (Argument: Produktname für den Titel); null = kein Scan-Knopf. */
+    onScanBarcode: ((String) -> Unit)? = null,
     viewModel: StockFormViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -208,6 +212,17 @@ fun StockFormScreen(
                     onImagePicked = viewModel::onImagePicked,
                     onRemoveImage = viewModel::removeImage,
                 )
+                // Neues Produkt ohne Barcode (z. B. nur mit Namen abgehakt): Barcode scannen übernimmt die Produktdaten.
+                if (onScanBarcode != null && state.mode == FormMode.NEW_PRODUCT && state.product.barcode.isBlank()) {
+                    OutlinedButton(
+                        onClick = { onScanBarcode(state.product.name) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.form_scan_barcode))
+                    }
+                }
             } else {
                 state.existingProduct?.let { p ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

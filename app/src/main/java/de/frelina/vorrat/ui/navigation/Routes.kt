@@ -50,6 +50,8 @@ import kotlinx.serialization.Serializable
 )
 /** Artikel der Einkaufsliste als gekauft erfassen: erst Barcode scannen, ohne Barcode manuell anlegen. */
 @Serializable data class BoughtScanRoute(val shoppingItemId: String, val name: String)
+/** Barcode für das offene Formular scannen (z. B. nur mit Namen abgehakter Artikel); Ergebnis geht ans Formular zurück. */
+@Serializable data class BarcodeScanRoute(val name: String)
 /** Einkauf ("+ Bestand"): gescannte Artikel prüfen und in den Bestand übernehmen. */
 @Serializable data object PurchaseRoute
 /** Einkaufsmodus: Einkaufsliste im Laden abhaken; Abgehaktes landet im Einkauf. */

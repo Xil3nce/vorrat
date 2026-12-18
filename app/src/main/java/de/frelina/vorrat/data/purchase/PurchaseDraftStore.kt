@@ -57,6 +57,8 @@ data class PurchaseDraft(
      * "i-<Listeneintrag>" manuell). null = per Scan erfasst.
      */
     val shoppingKey: String? = null,
+    /** Name des Listeneintrags (bei "i-…"-Schlüsseln), um ihn beim Übernehmen dem Produkt zuzuordnen. */
+    val shoppingName: String? = null,
     /** Wie oft ein abgehakter Artikel danach gescannt wurde (0 = nur abgehakt, noch ohne Scan-Angaben). */
     val scans: Int = 0,
 )
@@ -83,11 +85,13 @@ class PurchaseDraftStore(private val file: File) {
 
     /**
      * Gescannten Artikel hinzufügen. Gleicher Barcode mit gleichem Ablaufdatum und Ort (und noch nicht bearbeitet)
-     * erhöht nur die Anzahl des vorhandenen Artikels. Liefert den betroffenen Artikel.
+     * erhöht nur die Anzahl des vorhandenen Artikels. [linkTo]: im Scanner gewählter, nur mit Namen abgehakter
+     * Artikel, der mit dem Scan ergänzt wird. Liefert den betroffenen Artikel.
      */
-    suspend fun addScanned(draft: PurchaseDraft): PurchaseDraft = modify { list ->
+    suspend fun addScanned(draft: PurchaseDraft, linkTo: String? = null): PurchaseDraft = modify { list ->
         // Im Einkaufsmodus abgehakt und jetzt zum ersten Mal gescannt: Artikel ergänzen statt verdoppeln.
-        val checked = PurchaseLogic.checkedIndex(list, draft)
+        val chosen = linkTo?.let { id -> list.indexOfFirst { it.id == id && it.scans == 0 } } ?: -1
+        val checked = if (chosen >= 0) chosen else PurchaseLogic.checkedIndex(list, draft)
         val index = if (checked >= 0) checked else PurchaseLogic.twinIndex(list, draft)
         if (index < 0) {
             (list + draft) to draft
@@ -211,12 +215,27 @@ object PurchaseLogic {
     fun fillChecked(checked: PurchaseDraft, scanned: PurchaseDraft): PurchaseDraft = scanned.copy(
         id = checked.id,
         shoppingKey = checked.shoppingKey,
+        shoppingName = checked.shoppingName,
         scans = 1,
         quantity = checked.quantity,
         productId = scanned.productId ?: checked.productId,
         name = scanned.name.ifBlank { checked.name },
         quantityTypeId = scanned.quantityTypeId ?: checked.quantityTypeId,
     )
+
+    /**
+     * Nur mit Namen abgehakte Artikel (Freitext der Einkaufsliste, noch ohne Produkt und Barcode), zu denen ein Scan
+     * gehören könnte – leer, wenn der Scan ohnehin einem abgehakten Artikel zugeordnet wird. Passende Namen zuerst.
+     */
+    fun linkCandidates(list: List<PurchaseDraft>, scanned: PurchaseDraft): List<PurchaseDraft> {
+        if (checkedIndex(list, scanned) >= 0) return emptyList()
+        val name = scanned.name.trim().lowercase()
+        return list.filter { it.shoppingKey != null && it.scans == 0 && it.productId == null && it.barcode == null }
+            .sortedByDescending { c ->
+                val n = c.name.trim().lowercase()
+                n.isNotEmpty() && name.isNotEmpty() && (name.contains(n) || n.contains(name))
+            }
+    }
 
     /** Artikel, die zum Eintrag [key] der Einkaufsliste gehören: dort abgehakt oder dasselbe Produkt gescannt. */
     fun forShoppingEntry(list: List<PurchaseDraft>, key: String, productId: String?): List<PurchaseDraft> =

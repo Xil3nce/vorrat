@@ -129,7 +129,7 @@ class RecipeDataTest : DbTestBase() {
     }
 
     @Test fun `Fehlendes auf die Einkaufsliste ohne Duplikate`() = runBlocking {
-        val shopping = ShoppingRepository(db.shoppingDao(), db.productDao(), db.stockEntryDao(), db.unitDao(), writer, images)
+        val shopping = ShoppingRepository(db.shoppingDao(), db.productDao(), db.stockEntryDao(), db.unitDao(), writer, images, aliases)
         assertEquals(2, shopping.addMissing(listOf("Eier", "Mehl", " ")))
         assertEquals(1, shopping.addMissing(listOf("eier", "Butter", "Mehl")))
         assertEquals(3, db.shoppingDao().getAll().size)

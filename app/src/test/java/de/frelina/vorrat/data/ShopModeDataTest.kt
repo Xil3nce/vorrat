@@ -31,7 +31,7 @@ class ShopModeDataTest : DbTestBase() {
     private val file by lazy { File(context.cacheDir, "drafts-${UUID.randomUUID()}.json") }
     private val store by lazy { PurchaseDraftStore(file) }
     private val stockRepo get() = StockRepository(db, db.stockEntryDao(), db.productDao(), writer)
-    private val shopping get() = ShoppingRepository(db.shoppingDao(), db.productDao(), db.stockEntryDao(), db.unitDao(), writer, images)
+    private val shopping get() = ShoppingRepository(db.shoppingDao(), db.productDao(), db.stockEntryDao(), db.unitDao(), writer, images, aliases)
     private val committer
         get() = PurchaseCommitter(store, stockRepo, ProductRepository(db.productDao(), images, writer), shopping, images)
 
@@ -142,5 +142,48 @@ class ShopModeDataTest : DbTestBase() {
         assertEquals(1, db.stockEntryDao().getEntriesForProduct(tomatoes.id).single().quantity)
         assertTrue(db.shoppingDao().getAll().isEmpty())
         assertTrue(store.all().isEmpty())
+    }
+
+    @Test
+    fun unknownCheckedArticle_linkedScan_createsOneProduct_andRemembersListName() = runBlocking {
+        val type = stck()
+        val item = shopping.addText("Milch")!!
+        assertNull(item.productId)
+        store.addChecked(ShopMode.draft(ShopMode.itemKey(item.id), null, item.name, 2, null, null, noPlace, type))
+        val checked = store.all().single()
+        assertEquals("Milch", checked.shoppingName)
+
+        // Scan eines unbekannten Barcodes: wird nicht automatisch zugeordnet → Kandidat für die Nachfrage.
+        val scan = PurchaseDraft(barcode = "4000000000001", name = "Weihenstephan H-Milch", fromOff = true, quantityTypeId = type)
+        assertEquals(listOf(checked.id), PurchaseLogic.linkCandidates(store.all(), scan).map { it.id })
+        val filled = store.addScanned(scan, linkTo = checked.id)
+        assertEquals(checked.id, filled.id)
+        assertEquals("2", filled.quantity)
+        assertEquals("4000000000001", filled.barcode)
+        assertEquals("Milch", filled.shoppingName)
+        assertTrue(PurchaseLogic.linkCandidates(store.all(), scan).isEmpty())
+
+        assertEquals(1, committer.commitAll().committed)
+        val products = db.productDao().getAll().filter { it.name.contains("Milch") }
+        assertEquals(listOf("Weihenstephan H-Milch"), products.map { it.name })
+        assertTrue(db.shoppingDao().getAll().isEmpty())
+
+        // Beim nächsten Mal wird "milch" gleich mit dem Produkt verknüpft.
+        val again = shopping.addText(" milch ")!!
+        assertEquals(products.single().id, again.productId)
+    }
+
+    @Test
+    fun linkCandidates_skipKnownAndScannedArticles_andPreferMatchingNames() = runBlocking {
+        val type = stck()
+        val nutella = db.productDao().getById(product())!!
+        store.addChecked(ShopMode.draft("i-1", null, "Brot", 1, null, null, noPlace, type))
+        store.addChecked(ShopMode.draft("i-2", null, "Milch", 1, null, null, noPlace, type))
+        store.addChecked(ShopMode.draft(ShopMode.shortageKey(nutella.id), nutella, nutella.name, 1, null, null, noPlace, type))
+        val milk = PurchaseDraft(barcode = "4000000000001", name = "Frische Milch", quantityTypeId = type)
+        assertEquals(listOf("Milch", "Brot"), PurchaseLogic.linkCandidates(store.all(), milk).map { it.name })
+        // Scan eines abgehakten bekannten Produkts wird ohnehin zugeordnet: keine Nachfrage.
+        val nutellaScan = PurchaseDraft(barcode = nutella.barcode, productId = nutella.id, name = nutella.name, quantityTypeId = type)
+        assertTrue(PurchaseLogic.linkCandidates(store.all(), nutellaScan).isEmpty())
     }
 }

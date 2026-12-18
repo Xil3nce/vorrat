@@ -10,8 +10,6 @@ import de.frelina.vorrat.data.purchase.PurchaseLogic
 import de.frelina.vorrat.data.repo.CatalogRepository
 import de.frelina.vorrat.data.repo.DepartmentRepository
 import de.frelina.vorrat.data.repo.ShoppingRepository
-import de.frelina.vorrat.data.repo.StockRepository
-import de.frelina.vorrat.data.settings.SettingsRepository
 import de.frelina.vorrat.domain.BoardRow
 import de.frelina.vorrat.domain.DepartmentDefaults
 import de.frelina.vorrat.domain.ShopMode
@@ -22,7 +20,6 @@ import de.frelina.vorrat.ui.components.UiMessages
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -49,9 +46,8 @@ class ShopModeViewModel @Inject constructor(
     repository: ShoppingRepository,
     departmentRepository: DepartmentRepository,
     private val store: PurchaseDraftStore,
-    private val stockRepository: StockRepository,
-    private val catalogRepository: CatalogRepository,
-    private val settings: SettingsRepository,
+    private val draftFactory: ShopDraftFactory,
+    catalogRepository: CatalogRepository,
     private val messages: UiMessages,
 ) : ViewModel() {
 
@@ -103,32 +99,20 @@ class ShopModeViewModel @Inject constructor(
     }
 
     private suspend fun buildDraft(key: String, payload: ShoppingPayload): PurchaseDraft {
-        val product = when (payload) {
-            is ShoppingPayload.Short -> payload.shortage.product
-            is ShoppingPayload.Item -> payload.entry.product
-        }
         val item = (payload as? ShoppingPayload.Item)?.entry?.item
-        // Bekanntes Produkt: Ort und Menge-Art wie beim vorhandenen Bestand vorschlagen.
-        val match = product?.let { stockRepository.itemsForProduct(it.id).firstOrNull() }
-        val placement = ShopMode.placement(
-            scanLocationId = settings.scanLocationId.first(),
-            scanLevel = settings.scanLevel.first(),
-            scanShelf = settings.scanShelf.first(),
-            locations = catalogRepository.observeLocations().first(),
-            match = match,
-        )
-        return ShopMode.draft(
+        return draftFactory.build(
             key = key,
-            product = product,
+            product = when (payload) {
+                is ShoppingPayload.Short -> payload.shortage.product
+                is ShoppingPayload.Item -> payload.entry.product
+            },
             name = payload.name,
             quantity = when (payload) {
                 is ShoppingPayload.Short -> payload.shortage.missing
                 is ShoppingPayload.Item -> payload.entry.item.quantity
             },
             packageSize = item?.packageSize,
-            unitId = item?.unitSymbol?.let { catalogRepository.findUnitIdBySymbol(it) },
-            placement = placement,
-            quantityTypeId = match?.quantityTypeId ?: catalogRepository.observeQuantityTypes().first().firstOrNull()?.id,
+            unitSymbol = item?.unitSymbol,
         )
     }
 }

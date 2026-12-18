@@ -79,7 +79,7 @@ data class MergeOffer(val entry: StockEntryEntity, val target: StockEntryEntity)
  */
 @HiltViewModel
 class StockFormViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     @ApplicationContext private val context: Context,
     private val stockRepository: StockRepository,
     private val productRepository: ProductRepository,
@@ -147,7 +147,16 @@ class StockFormViewModel @Inject constructor(
     private var pendingImage: String? = null
 
     init {
-        viewModelScope.launch { load() }
+        viewModelScope.launch {
+            load()
+            // Ergebnis des Barcode-Scanners (BarcodeScanRoute legt es in diesen SavedStateHandle).
+            savedStateHandle.getStateFlow<String?>(KEY_SCANNED_BARCODE, null).collect { code ->
+                if (code != null) {
+                    savedStateHandle[KEY_SCANNED_BARCODE] = null
+                    applyScannedBarcode(code)
+                }
+            }
+        }
     }
 
     private suspend fun load() {
@@ -254,7 +263,15 @@ class StockFormViewModel @Inject constructor(
         val (entryForm, entry) = s.entry.validate(entryId = id)
         _state.update { it.copy(product = productForm, entry = entryForm) }
         if ((newProduct && fields == null) || entry == null) return
-        val updated = draft.withForms(product = if (newProduct) s.product else null, entry = s.entry)
+        val switched = s.existingProduct?.takeIf { !newProduct && draft.productId != it.id }
+        val updated = draft.withForms(product = if (newProduct) s.product else null, entry = s.entry).let { d ->
+            when {
+                // Per Barcode-Scan als bekanntes Produkt erkannt: Artikel gehört jetzt zu diesem Produkt.
+                switched != null -> d.copy(productId = switched.id, barcode = switched.barcode, name = switched.name, fromOff = false)
+                newProduct && s.prefilledFromOff -> d.copy(fromOff = true)
+                else -> d
+            }
+        }
         // Ein neu aufgenommenes Bild gehört jetzt dem Artikel (nicht mehr aus dem OFF-Cache).
         purchaseDrafts.update(if (newProduct) updated.copy(imageFromCache = imageFromCache) else updated)
         pendingImage = null
@@ -302,6 +319,64 @@ class StockFormViewModel @Inject constructor(
             lookupError = error,
             lookupNotFound = notFound,
         )
+    }
+
+    // ---------------------------------------------------------------- Barcode nachträglich scannen
+
+    /**
+     * Barcode aus dem Scanner (z. B. für einen nur mit Namen abgehakten Artikel): Ist das Produkt schon bekannt, wird
+     * dafür erfasst; sonst werden die Produktdaten aus Open Food Facts übernommen. Eigene Eingaben bleiben, wo OFF
+     * nichts liefert; Bestandsangaben (Anzahl, Ort, Ablaufdatum) bleiben immer.
+     */
+    fun applyScannedBarcode(raw: String) = viewModelScope.launch {
+        val barcode = raw.trim().filter(Char::isLetterOrDigit).takeIf { it.isNotEmpty() } ?: return@launch
+        val current = _state.value
+        if (current.mode != FormMode.NEW_PRODUCT) return@launch
+        productRepository.getByBarcode(barcode)?.let { known ->
+            _state.update {
+                it.copy(mode = FormMode.EXISTING_PRODUCT, existingProduct = known, prefilledFromOff = false, lookupError = null, lookupNotFound = false)
+            }
+            return@launch
+        }
+        _state.update { it.copy(loading = true, product = it.product.copy(barcode = barcode, barcodeDuplicate = false)) }
+        var prefill = scanRepository.cachedPrefill(barcode)
+        var error: LookupErrorKind? = null
+        var notFound = false
+        if (prefill == null) {
+            val outcome = scanRepository.resolve(barcode)
+            prefill = outcome.remote
+            error = outcome.lookupError
+            notFound = outcome.remoteNotFound
+        }
+        val unitId = prefill?.unitSymbol?.let { symbol ->
+            catalogRepository.observeUnits().first().firstOrNull { it.symbol.equals(symbol, ignoreCase = true) }?.id
+        }
+        val image = prefill?.imagePath
+        if (image != null) {
+            pendingImage?.let { imageStore.file(it).delete() }
+            pendingImage = null
+            imageFromCache = true
+        }
+        _state.update { st ->
+            val p = st.product
+            st.copy(
+                loading = false,
+                product = p.copy(
+                    name = prefill?.name?.takeIf { it.isNotBlank() } ?: p.name,
+                    brand = prefill?.brand?.takeIf { it.isNotBlank() } ?: p.brand,
+                    category = prefill?.category?.takeIf { it.isNotBlank() } ?: p.category,
+                    packageSize = if (unitId != null) prefill?.packageSize?.toPlainString() ?: p.packageSize else p.packageSize,
+                    unitId = unitId ?: p.unitId,
+                    barcode = barcode,
+                    imagePath = image ?: p.imagePath,
+                    nameError = null,
+                ),
+                prefilledFromOff = st.prefilledFromOff || prefill != null,
+                packageUnparsed = prefill != null && unitId == null,
+                lookupError = error,
+                lookupNotFound = notFound,
+            )
+        }
     }
 
     // ---------------------------------------------------------------- Eingaben
@@ -483,6 +558,10 @@ class StockFormViewModel @Inject constructor(
      * passende Einträge der Einkaufsliste (und der Eintrag, von dem aus erfasst wurde) werden entfernt.
      */
     private suspend fun finish(purchasedProductId: String? = null) {
+        // Freitext von der Liste als dieses Produkt gekauft: Namen merken (künftig gleich verknüpft).
+        if (purchasedProductId != null) {
+            shoppingItemId?.let { shoppingRepository.getById(it) }?.let { shoppingRepository.rememberBoughtAs(it.name, purchasedProductId) }
+        }
         val removed = buildList {
             shoppingItemId?.let { id -> shoppingRepository.remove(id)?.let(::add) }
             purchasedProductId?.let { addAll(shoppingRepository.removeForProduct(it)) }
@@ -491,8 +570,11 @@ class StockFormViewModel @Inject constructor(
         _saved.tryEmit(Unit)
     }
 
-    private companion object {
-        const val KEY_NEW_ENTRY_ID = "new_entry_id"
+    companion object {
+        private const val KEY_NEW_ENTRY_ID = "new_entry_id"
+
+        /** Schlüssel, unter dem der Barcode-Scanner sein Ergebnis im SavedStateHandle des Formulars ablegt. */
+        const val KEY_SCANNED_BARCODE = "scanned_barcode"
     }
 
     override fun onCleared() {
