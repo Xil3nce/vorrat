@@ -15,4 +15,5 @@ class UpdateViewModel @Inject constructor(private val manager: UpdateManager) : 
     fun dismiss() = manager.dismiss()
     fun install() = manager.install()
     fun permissionChecked() = manager.permissionChecked()
+    fun confirmLaunched(failed: Boolean) = manager.confirmLaunched(failed)
 }

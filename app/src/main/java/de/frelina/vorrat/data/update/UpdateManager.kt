@@ -48,6 +48,13 @@ data class UpdateState(
     /** Installation aus unbekannten Quellen ist für Vorrat noch nicht erlaubt. */
     val needsPermission: Boolean = false,
     @StringRes val error: Int? = null,
+    /** Meldung des Systems zum letzten Installationsfehler (für die Fehlersuche, kann fehlen). */
+    val errorDetail: String? = null,
+    /**
+     * Bestätigungsdialog des Systems, den die sichtbare App starten soll. Aus dem Hintergrund (BroadcastReceiver)
+     * blockiert Android den Start mitunter still; deshalb startet ihn [de.frelina.vorrat.ui.update.UpdateDialog].
+     */
+    val confirmIntent: Intent? = null,
 )
 
 /**
@@ -142,7 +149,7 @@ class UpdateManager @Inject constructor(
             return
         }
         job = scope.launch {
-            _state.update { it.copy(needsPermission = false, error = null, progress = if (release.apkSize > 0) 0f else -1f) }
+            _state.update { it.copy(needsPermission = false, error = null, errorDetail = null, progress = if (release.apkSize > 0) 0f else -1f) }
             val apk = try {
                 download(release)
             } catch (e: IOException) {
@@ -255,19 +262,42 @@ class UpdateManager @Inject constructor(
     }
 
     /** Aufruf aus [InstallResultReceiver]. Bei Erfolg wird der Prozess ohnehin durch die neue Version ersetzt. */
-    internal fun onInstallResult(status: Int, message: String?) {
+    internal fun onInstallResult(status: Int, message: String?, confirm: Intent?) {
         when (status) {
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> Unit
-            PackageInstaller.STATUS_SUCCESS -> _state.update { it.copy(installing = false, prompt = false) }
-            PackageInstaller.STATUS_FAILURE_ABORTED -> _state.update { it.copy(installing = false) }
+            PackageInstaller.STATUS_PENDING_USER_ACTION ->
+                _state.update { it.copy(prompt = true, installing = true, confirmIntent = confirm) }
+            PackageInstaller.STATUS_SUCCESS ->
+                _state.update { it.copy(installing = false, prompt = false, confirmIntent = null) }
             else -> {
                 Log.w(TAG, "Installation fehlgeschlagen: $status $message")
-                val error = if (status == PackageInstaller.STATUS_FAILURE_CONFLICT || status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE) {
-                    R.string.update_error_signature
-                } else {
-                    R.string.update_error_install
+                val error = when (status) {
+                    PackageInstaller.STATUS_FAILURE_ABORTED -> R.string.update_error_aborted
+                    PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
+                        R.string.update_error_signature
+                    PackageInstaller.STATUS_FAILURE_STORAGE -> R.string.update_error_storage
+                    PackageInstaller.STATUS_FAILURE_BLOCKED -> R.string.update_error_blocked
+                    else -> R.string.update_error_install
                 }
-                _state.update { it.copy(installing = false, prompt = true, error = error) }
+                _state.update {
+                    it.copy(
+                        installing = false,
+                        prompt = true,
+                        confirmIntent = null,
+                        error = error,
+                        errorDetail = message?.takeIf(String::isNotBlank) ?: "Status $status",
+                    )
+                }
+            }
+        }
+    }
+
+    /** Der Bestätigungsdialog wurde gestartet (oder konnte nicht gestartet werden). */
+    fun confirmLaunched(failed: Boolean) {
+        _state.update {
+            if (failed) {
+                it.copy(confirmIntent = null, installing = false, error = R.string.update_error_install, errorDetail = "Bestätigungsdialog nicht startbar")
+            } else {
+                it.copy(confirmIntent = null)
             }
         }
     }

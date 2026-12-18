@@ -1,7 +1,9 @@
 package de.frelina.vorrat.ui.update
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,6 +36,22 @@ fun UpdateDialog(viewModel: UpdateViewModel = hiltViewModel()) {
     val context = LocalContext.current
     // Zurück aus "Unbekannte Apps installieren": Erlaubnis prüfen und ggf. direkt weitermachen.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.permissionChecked() }
+    // Bestätigungsdialog des Installers aus der sichtbaren App starten (state wird nur im Vordergrund gesammelt).
+    val confirm = state.confirmIntent
+    LaunchedEffect(confirm) {
+        if (confirm == null) return@LaunchedEffect
+        val failed = try {
+            context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            false
+        } catch (e: ActivityNotFoundException) {
+            Log.w("UpdateDialog", "Bestätigungsdialog nicht startbar", e)
+            true
+        } catch (e: SecurityException) {
+            Log.w("UpdateDialog", "Bestätigungsdialog nicht startbar", e)
+            true
+        }
+        viewModel.confirmLaunched(failed)
+    }
 
     val release = state.available ?: return
     if (!state.prompt) return
@@ -63,6 +82,15 @@ fun UpdateDialog(viewModel: UpdateViewModel = hiltViewModel()) {
                     else -> Text(stringResource(R.string.update_data_kept), style = MaterialTheme.typography.bodySmall)
                 }
                 state.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+                if (state.error != null) {
+                    state.errorDetail?.let {
+                        Text(
+                            stringResource(R.string.update_error_detail, it),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
