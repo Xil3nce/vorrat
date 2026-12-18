@@ -97,6 +97,8 @@ import de.frelina.vorrat.domain.StockFilter
 import de.frelina.vorrat.domain.StockSort
 import de.frelina.vorrat.ui.components.StockItemCard
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -365,52 +367,67 @@ private fun OverviewCard(state: StockUiState, onFilter: (StockFilter) -> Unit, m
     val colors = VorratTheme.colors
     val total = state.totalCount.coerceAtLeast(1)
     val ok = (state.totalCount - state.expiredCount - state.soonCount).coerceAtLeast(0)
-    GlassCard(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SegmentRing(
-                segments = listOf(
-                    state.expiredCount.toFloat() / total to colors.danger,
-                    state.soonCount.toFloat() / total to colors.warning,
-                    ok.toFloat() / total to colors.accent,
-                ),
-                size = 56.dp,
-                stroke = 6.dp,
+    val hat = remember { de.frelina.vorrat.ui.winter.HatWobble() }
+    val wobble = colors.winter && !de.frelina.vorrat.ui.winter.rememberReducedMotion()
+    val scope = rememberCoroutineScope()
+    // Box ohne Beschnitt: die Winter-Mütze darf über die Kachelkante ragen, ohne die Kachel zu vergrößern.
+    Box(modifier.fillMaxWidth()) {
+        GlassCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+            Row(
+                Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(state.totalCount.toString(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text(
-                        pluralStringResource(R.plurals.stock_overview_entries, state.totalCount),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textSecondary,
-                    )
+                SegmentRing(
+                    segments = listOf(
+                        state.expiredCount.toFloat() / total to colors.danger,
+                        state.soonCount.toFloat() / total to colors.warning,
+                        ok.toFloat() / total to colors.accent,
+                    ),
+                    modifier = if (wobble) {
+                        Modifier.pointerInput(Unit) { detectTapGestures { scope.launch { hat.wobble() } } }
+                    } else {
+                        Modifier
+                    },
+                    size = 56.dp,
+                    stroke = 6.dp,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(state.totalCount.toString(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            pluralStringResource(R.plurals.stock_overview_entries, state.totalCount),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary,
+                        )
+                    }
+                }
+                Row(
+                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OverviewChip(
+                        colors.accent,
+                        pluralStringResource(R.plurals.stock_overview_ok, ok, ok),
+                        // "Gut haltbar" ist kein eigener Filter: setzt auf "Alle" zurück und wird nie hinterlegt.
+                        selected = false,
+                    ) { onFilter(StockFilter.ALL) }
+                    OverviewChip(
+                        colors.warning,
+                        pluralStringResource(R.plurals.stock_overview_soon, state.soonCount, state.soonCount),
+                        selected = state.filter == StockFilter.SOON,
+                    ) { onFilter(StockFilter.SOON) }
+                    OverviewChip(
+                        colors.danger,
+                        pluralStringResource(R.plurals.stock_overview_expired, state.expiredCount, state.expiredCount),
+                        selected = state.filter == StockFilter.EXPIRED,
+                    ) { onFilter(StockFilter.EXPIRED) }
                 }
             }
-            Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OverviewChip(
-                    colors.accent,
-                    pluralStringResource(R.plurals.stock_overview_ok, ok, ok),
-                    // "Gut haltbar" ist kein eigener Filter: setzt auf "Alle" zurück und wird nie hinterlegt.
-                    selected = false,
-                ) { onFilter(StockFilter.ALL) }
-                OverviewChip(
-                    colors.warning,
-                    pluralStringResource(R.plurals.stock_overview_soon, state.soonCount, state.soonCount),
-                    selected = state.filter == StockFilter.SOON,
-                ) { onFilter(StockFilter.SOON) }
-                OverviewChip(
-                    colors.danger,
-                    pluralStringResource(R.plurals.stock_overview_expired, state.expiredCount, state.expiredCount),
-                    selected = state.filter == StockFilter.EXPIRED,
-                ) { onFilter(StockFilter.EXPIRED) }
-            }
+        }
+        if (colors.winter) {
+            // Ringmitte liegt 40 dp vom linken Rand und mittig; Krempe sitzt oben rechts auf dem Ring.
+            de.frelina.vorrat.ui.winter.SantaHat(hat, Modifier.align(Alignment.CenterStart).offset(x = 44.dp, y = (-20).dp))
         }
     }
 }

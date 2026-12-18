@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.frelina.vorrat.domain.ExpiryStatus
 import de.frelina.vorrat.ui.theme.VorratTheme
+import de.frelina.vorrat.ui.theme.WinterDecorColors
+import de.frelina.vorrat.ui.winter.frostCorners
 
 /** Rand der Glas-Flächen. */
 @Composable
@@ -56,12 +58,15 @@ fun GlassCard(
     shape: Shape = MaterialTheme.shapes.medium,
     colors: CardColors = CardDefaults.cardColors(),
     border: BorderStroke? = glassBorder(),
+    /** Eisblumen in den Ecken (Winter-Design). */
+    frost: Boolean = VorratTheme.colors.winter,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val cardModifier = if (frost) modifier.frostCorners(shape) else modifier
     if (onClick != null) {
-        Card(onClick = onClick, modifier = modifier, shape = shape, colors = colors, border = border, content = content)
+        Card(onClick = onClick, modifier = cardModifier, shape = shape, colors = colors, border = border, content = content)
     } else {
-        Card(modifier = modifier, shape = shape, colors = colors, border = border, content = content)
+        Card(modifier = cardModifier, shape = shape, colors = colors, border = border, content = content)
     }
 }
 
@@ -115,12 +120,22 @@ fun SegmentRing(
     center: (@Composable () -> Unit)? = null,
 ) {
     val track = VorratTheme.colors.track
+    val shimmer = VorratTheme.colors.winter
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val w = stroke.toPx()
             val inset = w / 2
             val arcSize = Size(this.size.width - w, this.size.height - w)
             drawArc(track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(w))
+            if (shimmer) {
+                // Feiner Goldschimmer am äußeren Rand oben links.
+                val hair = 1.dp.toPx()
+                drawArc(
+                    WinterDecorColors.Gold.copy(alpha = 0.45f), 170f, 110f, false,
+                    Offset(-hair / 2, -hair / 2), Size(this.size.width + hair, this.size.height + hair),
+                    style = Stroke(hair, cap = StrokeCap.Round),
+                )
+            }
             var start = -90f
             segments.forEach { (fraction, color) ->
                 val sweep = 360f * fraction.coerceIn(0f, 1f)

@@ -1,6 +1,11 @@
 package de.frelina.vorrat.ui.settings
 
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.LaunchedEffect
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
@@ -116,6 +121,9 @@ fun SettingsScreen(
     onOpenDepartments: () -> Unit,
     onOpenHousehold: () -> Unit,
     onOpenTrash: () -> Unit,
+    /** Beim Öffnen zum Schalter "Winter-Design" scrollen (z. B. aus "Neu in Vorrat"). */
+    focusWinter: Boolean = false,
+    onFocusHandled: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     updates: UpdateViewModel = hiltViewModel(),
 ) {
@@ -129,6 +137,16 @@ fun SettingsScreen(
     var nameDialog by remember { mutableStateOf(false) }
     val claudeApiKey by viewModel.claudeApiKey.collectAsStateWithLifecycle()
     var claudeDialog by remember { mutableStateOf(false) }
+    val winterTheme by viewModel.winterTheme.collectAsStateWithLifecycle()
+    val winterRequester = remember { BringIntoViewRequester() }
+    LaunchedEffect(focusWinter) {
+        if (focusWinter) {
+            // Erst nach dem Layout der Seite scrollen.
+            withFrameNanos { }
+            winterRequester.bringIntoView()
+            onFocusHandled()
+        }
+    }
 
     var allowed by remember { mutableStateOf(notificationsAllowed(context)) }
     var requestedOnce by remember { mutableStateOf(false) }
@@ -443,6 +461,19 @@ fun SettingsScreen(
                     }
                 },
             )
+            }
+
+            // ---------------- Darstellung
+            SectionHeader(R.string.settings_appearance)
+            SettingsGroup {
+                ListItem(
+                    colors = itemColors,
+                    modifier = Modifier.bringIntoViewRequester(winterRequester),
+                    leadingContent = { RowIcon(Icons.Outlined.AcUnit) },
+                    headlineContent = { Text(stringResource(R.string.settings_winter)) },
+                    supportingContent = { Text(stringResource(R.string.settings_winter_summary)) },
+                    trailingContent = { Switch(checked = winterTheme, onCheckedChange = viewModel::setWinterTheme) },
+                )
             }
 
             // ---------------- Über

@@ -68,15 +68,23 @@ class WhatsNewViewModel @Inject constructor(
  * Glas-Karte über dem Inhalt; wartet, solange der Update-Dialog offen ist.
  */
 @Composable
-fun WhatsNewDialog(viewModel: WhatsNewViewModel = hiltViewModel()) {
+fun WhatsNewDialog(onOpenWinterSettings: () -> Unit = {}, viewModel: WhatsNewViewModel = hiltViewModel()) {
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val update by viewModel.updateState.collectAsStateWithLifecycle()
     if (notes.isEmpty() || update.prompt) return
-    WhatsNewContent(notes, onDismiss = viewModel::dismiss)
+    WhatsNewContent(
+        notes,
+        onDismiss = viewModel::dismiss,
+        onWinterSettings = { viewModel.dismiss(); onOpenWinterSettings() },
+    )
 }
 
+/** Knopf "Winter-Design einstellen" nur, solange die Notizen das Winter-Design erwähnen. */
+internal fun mentionsWinterDesign(notes: List<VersionNotes>): Boolean =
+    notes.any { version -> version.items.any { it.text.contains("Winter-Design") } }
+
 @Composable
-fun WhatsNewContent(notes: List<VersionNotes>, onDismiss: () -> Unit) {
+fun WhatsNewContent(notes: List<VersionNotes>, onDismiss: () -> Unit, onWinterSettings: (() -> Unit)? = null) {
     val colors = VorratTheme.colors
     val shape = RoundedCornerShape(28.dp)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -131,6 +139,14 @@ fun WhatsNewContent(notes: List<VersionNotes>, onDismiss: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
             ) {
                 Text(stringResource(R.string.whatsnew_ok), fontWeight = FontWeight.SemiBold)
+            }
+            if (onWinterSettings != null && mentionsWinterDesign(notes)) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onWinterSettings,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) {
+                    Text(stringResource(R.string.whatsnew_winter_settings))
+                }
             }
         }
         }

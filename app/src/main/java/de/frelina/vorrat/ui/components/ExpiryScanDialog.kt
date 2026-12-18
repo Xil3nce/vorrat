@@ -106,7 +106,7 @@ fun ExpiryScanDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         // Deckender App-Hintergrund: colorScheme.surface ist im Glas-Theme transparent
-        Surface(Modifier.fillMaxSize().vorratBackground(), color = Color.Transparent) {
+        Surface(Modifier.fillMaxSize().vorratBackground(de.frelina.vorrat.ui.theme.VorratTheme.colors.winter), color = Color.Transparent) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onDismiss) {
@@ -215,6 +215,7 @@ private fun TextCameraPreview(
     onText: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    de.frelina.vorrat.ui.winter.MarkCameraInUse()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var camera by remember { mutableStateOf<Camera?>(null) }

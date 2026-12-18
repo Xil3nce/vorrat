@@ -24,6 +24,8 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var messages: UiMessages
 
+    @Inject lateinit var settings: de.frelina.vorrat.data.settings.SettingsRepository
+
     /** Tippen auf die Erinnerung → Bestand mit Filter "läuft bald ab". */
     private val openSoonFilter = Channel<Unit>(Channel.CONFLATED)
 
@@ -48,7 +50,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
-            VorratTheme {
+            // Winter-Design (Standard an) wirkt sofort, sobald der Schalter umgelegt wird.
+            val winter by settings.winterTheme.collectAsStateWithLifecycle(initialValue = true)
+            VorratTheme(winter = winter) {
                 val household: HouseholdViewModel = hiltViewModel()
                 val root by household.root.collectAsStateWithLifecycle()
                 when (root) {

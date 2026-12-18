@@ -61,6 +61,11 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setGroupShoppingByDepartment(enabled: Boolean) = dataStore.edit { it[SHOPPING_BY_DEPARTMENT] = enabled }
 
+    /** Winter-Design: Palette, Deko und Animationen (pro Gerät, Standard: an). */
+    val winterTheme: Flow<Boolean> = dataStore.data.map { p -> p[WINTER_THEME] ?: true }
+
+    suspend fun setWinterTheme(enabled: Boolean) = dataStore.edit { it[WINTER_THEME] = enabled }
+
     /** Im Scanner-Modus "+ Bestand" gewählter Ort für neue Artikel (pro Gerät); null = kein Ort. */
     val scanLocationId: Flow<String?> = dataStore.data.map { p -> p[SCAN_LOCATION] }
 
@@ -140,6 +145,7 @@ class SettingsRepository @Inject constructor(
         val SCAN_LEVEL = intPreferencesKey("scan_purchase_level")
         val SCAN_SHELF = intPreferencesKey("scan_purchase_shelf")
         val SHOPPING_BY_DEPARTMENT = booleanPreferencesKey("shopping_by_department")
+        val WINTER_THEME = booleanPreferencesKey("winter_theme")
         val CLAUDE_API_KEY = androidx.datastore.preferences.core.stringPreferencesKey("claude_api_key")
     }
 }

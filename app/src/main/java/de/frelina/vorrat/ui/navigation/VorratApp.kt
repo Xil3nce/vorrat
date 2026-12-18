@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import de.frelina.vorrat.ui.components.MessagePill
 import de.frelina.vorrat.ui.components.ToneSnackbarVisuals
@@ -92,6 +93,9 @@ private val RAISED_MESSAGE_ROUTES = listOf(
     AddStockRoute::class, EditEntryRoute::class, DuplicateEntryRoute::class, EditProductRoute::class,
 )
 
+/** Seiten mit Kamera: dort fallen und fliegen keine Winter-Animationen. */
+private val CAMERA_ROUTES = listOf(ScanRoute::class, BarcodeScanRoute::class)
+
 private val TOP_LEVEL = listOf(
     TopLevel(StockRoute(), StockRoute::class, R.string.nav_stock, Icons.Outlined.Inventory2),
     TopLevel(OverviewRoute, OverviewRoute::class, R.string.nav_overview, Icons.Outlined.Place),
@@ -154,7 +158,13 @@ fun VorratRoot(
     }
     LaunchedEffect(Unit) { updates.checkAutomatically() }
     UpdateDialog(updates)
-    de.frelina.vorrat.ui.update.WhatsNewDialog()
+    var focusWinterSetting by remember { mutableStateOf(false) }
+    de.frelina.vorrat.ui.update.WhatsNewDialog(
+        onOpenWinterSettings = {
+            focusWinterSetting = true
+            navController.navigateTopLevel(SettingsRoute)
+        },
+    )
     LaunchedEffect(Unit) {
         openSoonFilter.collect {
             navController.navigate(StockRoute(filter = de.frelina.vorrat.MainActivity.FILTER_SOON)) {
@@ -205,167 +215,174 @@ fun VorratRoot(
         )
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        // Meldungen als Glas-Pille unten über der Navigationsleiste (bzw. über FAB/Speichern-Knopf).
-        snackbarHost = {
-            SnackbarHost(
-                snackbar,
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = if (raiseMessages) 72.dp else 8.dp),
-            ) { data -> MessagePill(data) }
-        },
-        bottomBar = {
-            if (showBottomBar) {
-                FloatingNavBar(
-                    isSelected = { item -> destination?.hierarchy?.any { it.hasRoute(item.routeClass) } == true },
-                    onSelect = { item -> navController.navigateTopLevel(item.route) },
-                )
-            }
-        },
-    ) { padding ->
-        NavHost(
-            navController = navController,
-            startDestination = StockRoute(),
-            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
-        ) {
-            composable<StockRoute> {
-                StockScreen(
-                    onOpenEntry = { navController.navigate(EntryDetailRoute(it)) },
-                    onAddManual = { navController.navigate(AddStockRoute()) },
-                    onDuplicateEntry = { navController.navigate(DuplicateEntryRoute(it)) },
-                    onAddFrozen = { navController.navigate(AddStockRoute(frozen = true)) },
-                    onReadNfc = { nfcReadDialog = true },
-                    onOpenHistory = { navController.navigate(HistoryRoute) },
-                    onOpenRecipes = { navController.navigate(RecipesRoute) },
-                    onScan = { navController.navigateTopLevel(ScanRoute) },
-                )
-            }
-            composable<OverviewRoute> {
-                LocationsScreen(onBack = null, onOpenLocation = { navController.openStockAt(it) })
-            }
-            composable<ScanRoute> {
-                ScanScreen(
-                    onOpenEntry = { navController.navigate(EntryDetailRoute(it)) },
-                    onAddNewProduct = { navController.navigate(AddStockRoute(barcode = it)) },
-                    onAddEntryForProduct = { navController.navigate(AddStockRoute(productId = it)) },
-                    onCreateManual = { navController.navigate(AddStockRoute()) },
-                    onReadNfc = { nfcReadDialog = true },
-                    onOpenPurchase = { navController.navigate(PurchaseRoute) },
-                    onOpenConsume = { navController.navigate(ConsumeRoute) },
-                )
-            }
-            composable<ConsumeRoute> {
-                de.frelina.vorrat.ui.consume.ConsumeScreen(onBack = { navController.popBackStack() })
-            }
-            composable<PurchaseRoute> {
-                de.frelina.vorrat.ui.purchase.PurchaseScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenDraft = { navController.navigate(AddStockRoute(draftId = it)) },
-                    onScanDraft = { navController.navigate(AddStockRoute(draftId = it, scanFirst = true)) },
-                )
-            }
-            composable<ShoppingRoute> {
-                ShoppingScreen(
-                    onOpenPurchase = { navController.navigate(PurchaseRoute) },
-                    onOpenDepartments = { navController.navigate(DepartmentsRoute) },
-                    onOpenMealPlan = { navController.navigate(MealPlanRoute) },
-                    onOpenShopMode = { navController.navigate(ShopModeRoute) },
-                )
-            }
-            composable<ShopModeRoute> {
-                de.frelina.vorrat.ui.shopping.ShopModeScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenPurchase = { navController.navigate(PurchaseRoute) },
-                )
-            }
-            composable<LocationsRoute> {
-                LocationsScreen(onBack = { navController.popBackStack() }, onOpenLocation = { navController.openStockAt(it) })
-            }
-            composable<SettingsRoute> {
-                SettingsScreen(
-                    onOpenLocations = { navController.navigate(LocationsRoute) },
-                    onOpenUnits = { navController.navigate(CatalogRoute(CatalogRoute.UNITS)) },
-                    onOpenQuantityTypes = { navController.navigate(CatalogRoute(CatalogRoute.QUANTITY_TYPES)) },
-                    onOpenAbout = { navController.navigate(AboutRoute) },
-                    onOpenHistory = { navController.navigate(HistoryRoute) },
-                    onOpenRecipes = { navController.navigate(RecipesRoute) },
-                    onOpenMealPlan = { navController.navigate(MealPlanRoute) },
-                    onOpenDepartments = { navController.navigate(DepartmentsRoute) },
-                    onOpenHousehold = { navController.navigate(HouseholdRoute) },
-                    onOpenTrash = { navController.navigate(TrashRoute) },
-                )
-            }
-            composable<TrashRoute> { de.frelina.vorrat.ui.trash.TrashScreen(onBack = { navController.popBackStack() }) }
-            composable<HouseholdRoute> {
-                de.frelina.vorrat.ui.household.HouseholdManageScreen(onBack = { navController.popBackStack() })
-            }
-            composable<EntryDetailRoute> {
-                EntryDetailScreen(
-                    onBack = { navController.popBackStack() },
-                    onReplace = { id ->
-                        navController.navigate(EntryDetailRoute(id)) {
-                            popUpTo<EntryDetailRoute> { inclusive = true }
-                        }
-                    },
-                    onEditEntry = { navController.navigate(EditEntryRoute(it)) },
-                    onEditProduct = { navController.navigate(EditProductRoute(it)) },
-                )
-            }
-            composable<AddStockRoute> { backStack ->
-                StockFormScreen(
-                    onDone = { navController.popBackStack() },
-                    onScanBarcode = { name -> navController.navigate(BarcodeScanRoute(name)) },
-                    autoScan = backStack.toRoute<AddStockRoute>().scanFirst,
-                )
-            }
-            composable<BarcodeScanRoute> { backStack ->
-                val route = backStack.toRoute<BarcodeScanRoute>()
-                de.frelina.vorrat.ui.scan.BoughtScanScreen(
-                    itemName = route.name,
-                    title = stringResource(R.string.form_scan_barcode_title),
-                    onBack = { navController.popBackStack() },
-                    onBarcode = { code ->
-                        navController.previousBackStackEntry?.savedStateHandle
-                            ?.set(de.frelina.vorrat.ui.product.StockFormViewModel.KEY_SCANNED_BARCODE, code)
-                        navController.popBackStack()
-                    },
-                    onManual = null,
-                )
-            }
-            composable<EditEntryRoute> { StockFormScreen(onDone = { navController.popBackStack() }) }
-            composable<DuplicateEntryRoute> { StockFormScreen(onDone = { navController.popBackStack() }) }
-            composable<EditProductRoute> { StockFormScreen(onDone = { navController.popBackStack() }) }
-            composable<CatalogRoute> { CatalogScreen(onBack = { navController.popBackStack() }) }
-            composable<AboutRoute> { AboutScreen(onBack = { navController.popBackStack() }) }
-            composable<RecipesRoute> {
-                RecipesScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenRecipe = { navController.navigate(RecipeDetailRoute(it)) },
-                    onAddRecipe = { navController.navigate(EditRecipeRoute()) },
-                    onOpenMealPlan = { navController.navigate(MealPlanRoute) },
-                )
-            }
-            composable<RecipeDetailRoute> {
-                RecipeDetailScreen(
-                    onBack = { navController.popBackStack() },
-                    onEdit = { navController.navigate(EditRecipeRoute(it)) },
-                    onCopy = { navController.navigate(EditRecipeRoute(it)) },
-                )
-            }
-            composable<DepartmentsRoute> { DepartmentsScreen(onBack = { navController.popBackStack() }) }
-            composable<MealPlanRoute> {
-                MealPlanScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenRecipe = { id, persons -> navController.navigate(RecipeDetailRoute(id, persons)) },
-                    onOpenShopping = { from, to -> navController.navigate(PlanShoppingRoute(from.toString(), to.toString())) },
-                )
-            }
-            composable<PlanShoppingRoute> { PlanShoppingScreen(onBack = { navController.popBackStack() }) }
-            composable<EditRecipeRoute> { EditRecipeScreen(onDone = { navController.popBackStack() }) }
-            composable<HistoryRoute> {
-                de.frelina.vorrat.ui.history.HistoryScreen(onBack = { navController.popBackStack() })
+    val cameraRoute = CAMERA_ROUTES.any { r -> destination?.hierarchy?.any { it.hasRoute(r) } == true }
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            // Meldungen als Glas-Pille unten über der Navigationsleiste (bzw. über FAB/Speichern-Knopf).
+            snackbarHost = {
+                SnackbarHost(
+                    snackbar,
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = if (raiseMessages) 72.dp else 8.dp),
+                ) { data -> MessagePill(data) }
+            },
+            bottomBar = {
+                if (showBottomBar) {
+                    FloatingNavBar(
+                        isSelected = { item -> destination?.hierarchy?.any { it.hasRoute(item.routeClass) } == true },
+                        onSelect = { item -> navController.navigateTopLevel(item.route) },
+                    )
+                }
+            },
+        ) { padding ->
+            NavHost(
+                navController = navController,
+                startDestination = StockRoute(),
+                modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            ) {
+                composable<StockRoute> {
+                    StockScreen(
+                        onOpenEntry = { navController.navigate(EntryDetailRoute(it)) },
+                        onAddManual = { navController.navigate(AddStockRoute()) },
+                        onDuplicateEntry = { navController.navigate(DuplicateEntryRoute(it)) },
+                        onAddFrozen = { navController.navigate(AddStockRoute(frozen = true)) },
+                        onReadNfc = { nfcReadDialog = true },
+                        onOpenHistory = { navController.navigate(HistoryRoute) },
+                        onOpenRecipes = { navController.navigate(RecipesRoute) },
+                        onScan = { navController.navigateTopLevel(ScanRoute) },
+                    )
+                }
+                composable<OverviewRoute> {
+                    LocationsScreen(onBack = null, onOpenLocation = { navController.openStockAt(it) })
+                }
+                composable<ScanRoute> {
+                    ScanScreen(
+                        onOpenEntry = { navController.navigate(EntryDetailRoute(it)) },
+                        onAddNewProduct = { navController.navigate(AddStockRoute(barcode = it)) },
+                        onAddEntryForProduct = { navController.navigate(AddStockRoute(productId = it)) },
+                        onCreateManual = { navController.navigate(AddStockRoute()) },
+                        onReadNfc = { nfcReadDialog = true },
+                        onOpenPurchase = { navController.navigate(PurchaseRoute) },
+                        onOpenConsume = { navController.navigate(ConsumeRoute) },
+                    )
+                }
+                composable<ConsumeRoute> {
+                    de.frelina.vorrat.ui.consume.ConsumeScreen(onBack = { navController.popBackStack() })
+                }
+                composable<PurchaseRoute> {
+                    de.frelina.vorrat.ui.purchase.PurchaseScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenDraft = { navController.navigate(AddStockRoute(draftId = it)) },
+                        onScanDraft = { navController.navigate(AddStockRoute(draftId = it, scanFirst = true)) },
+                    )
+                }
+                composable<ShoppingRoute> {
+                    ShoppingScreen(
+                        onOpenPurchase = { navController.navigate(PurchaseRoute) },
+                        onOpenDepartments = { navController.navigate(DepartmentsRoute) },
+                        onOpenMealPlan = { navController.navigate(MealPlanRoute) },
+                        onOpenShopMode = { navController.navigate(ShopModeRoute) },
+                    )
+                }
+                composable<ShopModeRoute> {
+                    de.frelina.vorrat.ui.shopping.ShopModeScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenPurchase = { navController.navigate(PurchaseRoute) },
+                    )
+                }
+                composable<LocationsRoute> {
+                    LocationsScreen(onBack = { navController.popBackStack() }, onOpenLocation = { navController.openStockAt(it) })
+                }
+                composable<SettingsRoute> {
+                    SettingsScreen(
+                        onOpenLocations = { navController.navigate(LocationsRoute) },
+                        onOpenUnits = { navController.navigate(CatalogRoute(CatalogRoute.UNITS)) },
+                        onOpenQuantityTypes = { navController.navigate(CatalogRoute(CatalogRoute.QUANTITY_TYPES)) },
+                        onOpenAbout = { navController.navigate(AboutRoute) },
+                        onOpenHistory = { navController.navigate(HistoryRoute) },
+                        onOpenRecipes = { navController.navigate(RecipesRoute) },
+                        onOpenMealPlan = { navController.navigate(MealPlanRoute) },
+                        onOpenDepartments = { navController.navigate(DepartmentsRoute) },
+                        onOpenHousehold = { navController.navigate(HouseholdRoute) },
+                        onOpenTrash = { navController.navigate(TrashRoute) },
+                        focusWinter = focusWinterSetting,
+                        onFocusHandled = { focusWinterSetting = false },
+                    )
+                }
+                composable<TrashRoute> { de.frelina.vorrat.ui.trash.TrashScreen(onBack = { navController.popBackStack() }) }
+                composable<HouseholdRoute> {
+                    de.frelina.vorrat.ui.household.HouseholdManageScreen(onBack = { navController.popBackStack() })
+                }
+                composable<EntryDetailRoute> {
+                    EntryDetailScreen(
+                        onBack = { navController.popBackStack() },
+                        onReplace = { id ->
+                            navController.navigate(EntryDetailRoute(id)) {
+                                popUpTo<EntryDetailRoute> { inclusive = true }
+                            }
+                        },
+                        onEditEntry = { navController.navigate(EditEntryRoute(it)) },
+                        onEditProduct = { navController.navigate(EditProductRoute(it)) },
+                    )
+                }
+                composable<AddStockRoute> { backStack ->
+                    StockFormScreen(
+                        onDone = { navController.popBackStack() },
+                        onScanBarcode = { name -> navController.navigate(BarcodeScanRoute(name)) },
+                        autoScan = backStack.toRoute<AddStockRoute>().scanFirst,
+                    )
+                }
+                composable<BarcodeScanRoute> { backStack ->
+                    val route = backStack.toRoute<BarcodeScanRoute>()
+                    de.frelina.vorrat.ui.scan.BoughtScanScreen(
+                        itemName = route.name,
+                        title = stringResource(R.string.form_scan_barcode_title),
+                        onBack = { navController.popBackStack() },
+                        onBarcode = { code ->
+                            navController.previousBackStackEntry?.savedStateHandle
+                                ?.set(de.frelina.vorrat.ui.product.StockFormViewModel.KEY_SCANNED_BARCODE, code)
+                            navController.popBackStack()
+                        },
+                        onManual = null,
+                    )
+                }
+                composable<EditEntryRoute> { StockFormScreen(onDone = { navController.popBackStack() }) }
+                composable<DuplicateEntryRoute> { StockFormScreen(onDone = { navController.popBackStack() }) }
+                composable<EditProductRoute> { StockFormScreen(onDone = { navController.popBackStack() }) }
+                composable<CatalogRoute> { CatalogScreen(onBack = { navController.popBackStack() }) }
+                composable<AboutRoute> { AboutScreen(onBack = { navController.popBackStack() }) }
+                composable<RecipesRoute> {
+                    RecipesScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenRecipe = { navController.navigate(RecipeDetailRoute(it)) },
+                        onAddRecipe = { navController.navigate(EditRecipeRoute()) },
+                        onOpenMealPlan = { navController.navigate(MealPlanRoute) },
+                    )
+                }
+                composable<RecipeDetailRoute> {
+                    RecipeDetailScreen(
+                        onBack = { navController.popBackStack() },
+                        onEdit = { navController.navigate(EditRecipeRoute(it)) },
+                        onCopy = { navController.navigate(EditRecipeRoute(it)) },
+                    )
+                }
+                composable<DepartmentsRoute> { DepartmentsScreen(onBack = { navController.popBackStack() }) }
+                composable<MealPlanRoute> {
+                    MealPlanScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenRecipe = { id, persons -> navController.navigate(RecipeDetailRoute(id, persons)) },
+                        onOpenShopping = { from, to -> navController.navigate(PlanShoppingRoute(from.toString(), to.toString())) },
+                    )
+                }
+                composable<PlanShoppingRoute> { PlanShoppingScreen(onBack = { navController.popBackStack() }) }
+                composable<EditRecipeRoute> { EditRecipeScreen(onDone = { navController.popBackStack() }) }
+                composable<HistoryRoute> {
+                    de.frelina.vorrat.ui.history.HistoryScreen(onBack = { navController.popBackStack() })
+                }
             }
         }
+        // Winter-Deko über allen Seiten (ohne Pointer-Input, Tipps gehen durch).
+        if (VorratTheme.colors.winter) de.frelina.vorrat.ui.winter.WinterOverlay(camera = cameraRoute)
     }
 }
 
@@ -396,7 +413,7 @@ private fun FloatingNavBar(isSelected: (TopLevel) -> Boolean, onSelect: (TopLeve
         ) {
             TOP_LEVEL.forEach { item ->
                 val selected = isSelected(item)
-                val tint = if (selected) colors.accent else colors.textSecondary
+                val tint = if (selected) colors.navSelected else colors.textSecondary
                 Column(
                     Modifier
                         .weight(1f)

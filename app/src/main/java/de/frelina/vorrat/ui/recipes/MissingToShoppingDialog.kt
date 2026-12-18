@@ -78,7 +78,7 @@ fun MissingToShoppingDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         // Deckender App-Hintergrund: colorScheme.surface ist im Glas-Theme transparent
-        Surface(Modifier.fillMaxSize().vorratBackground(), color = Color.Transparent) {
+        Surface(Modifier.fillMaxSize().vorratBackground(de.frelina.vorrat.ui.theme.VorratTheme.colors.winter), color = Color.Transparent) {
             Scaffold(
                 topBar = {
                     TopAppBar(

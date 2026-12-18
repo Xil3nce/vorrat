@@ -59,6 +59,11 @@ class SettingsViewModel @Inject constructor(
 
     fun setClaudeApiKey(key: String) = viewModelScope.launch { settings.setClaudeApiKey(key) }
 
+    val winterTheme: StateFlow<Boolean> =
+        settings.winterTheme.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setWinterTheme(enabled: Boolean) = viewModelScope.launch { settings.setWinterTheme(enabled) }
+
     fun setNotifyWhenEmpty(enabled: Boolean) = viewModelScope.launch { settings.setNotifyWhenEmpty(enabled) }
 
     fun setReceiveNotices(enabled: Boolean) = viewModelScope.launch {

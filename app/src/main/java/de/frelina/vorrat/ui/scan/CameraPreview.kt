@@ -45,6 +45,7 @@ fun CameraPreview(
     onBarcode: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    de.frelina.vorrat.ui.winter.MarkCameraInUse()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context).apply {
