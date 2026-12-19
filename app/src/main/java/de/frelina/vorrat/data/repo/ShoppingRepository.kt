@@ -12,6 +12,7 @@ import de.frelina.vorrat.data.db.UnitDao
 import de.frelina.vorrat.data.sync.RemoteCollection
 import de.frelina.vorrat.data.sync.RemoteMapper
 import de.frelina.vorrat.data.sync.RemoteWriter
+import de.frelina.vorrat.domain.CategoryResolver
 import de.frelina.vorrat.domain.ShoppingAmount
 import de.frelina.vorrat.domain.ShoppingRecipes
 import de.frelina.vorrat.domain.Shortage
@@ -152,6 +153,7 @@ class ShoppingRepository @Inject constructor(
             name = name,
             brand = prefill.brand?.trim()?.takeIf { it.isNotEmpty() },
             category = prefill.category?.trim()?.takeIf { it.isNotEmpty() },
+            categoryTags = CategoryResolver.validTags(prefill.categoryTags, prefill.category),
             packageSize = null,
             unitId = null,
             imagePath = prefill.imagePath?.let { imageStore.copy(it) },
@@ -191,6 +193,7 @@ class ShoppingRepository @Inject constructor(
             name = name,
             brand = found.brand?.trim()?.take(RemoteMapper.MAX_TEXT)?.takeIf { it.isNotEmpty() },
             category = found.category?.trim()?.takeIf { it.isNotEmpty() },
+            categoryTags = CategoryResolver.validTags(found.categoryTags, found.category?.trim()),
             packageSize = null,
             unitId = null,
             imagePath = imageBytes?.let { imageStore.saveBytes(it) },

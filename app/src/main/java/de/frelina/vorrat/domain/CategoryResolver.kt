@@ -26,6 +26,40 @@ object CategoryResolver {
         return tags.lastOrNull { it.startsWith("en:") } ?: tags.last()
     }
 
+    /**
+     * Alle kanonischen Tags ("en:…") kommagetrennt zum Speichern am Produkt (allgemein → spezifisch). Bei zu langer
+     * Liste bleiben die spezifischsten Tags (der letzte Tag entspricht immer [mostSpecific]). Ohne "en:"-Tags null.
+     */
+    fun encodeTags(categoriesTags: List<String>?): String? {
+        val en = categoriesTags.orEmpty().map { it.trim() }.filter { it.length > 3 && it.startsWith("en:") && ',' !in it }
+            .distinct()
+        val kept = ArrayDeque<String>()
+        var length = 0
+        for (tag in en.asReversed()) {
+            length += tag.length + 1
+            if (length > MAX_TAGS_LENGTH) break
+            kept.addFirst(tag)
+        }
+        return kept.joinToString(",").takeIf { it.isNotEmpty() }
+    }
+
+    /** Gegenstück zu [encodeTags]; Reihenfolge bleibt erhalten, Unbrauchbares entfällt. */
+    fun decodeTags(stored: String?): List<String> =
+        stored.orEmpty().split(',').map { it.trim() }.filter { it.length > 3 && it.startsWith("en:") }
+
+    /**
+     * Gehören die gespeicherten [tags] noch zur [category]? Ja, wenn der spezifischste Tag die Kategorie ist; wurde die
+     * Kategorie nachträglich von Hand geändert, sind die Tags veraltet und werden nicht mehr verwendet.
+     */
+    fun tagsMatchCategory(tags: List<String>, category: String?): Boolean =
+        tags.isNotEmpty() && !category.isNullOrBlank() && tags.last() == category.trim()
+
+    /** Die gespeicherten Tags, falls sie zur [category] passen, sonst null (zum Speichern am Produkt). */
+    fun validTags(stored: String?, category: String?): String? =
+        stored?.takeIf { tagsMatchCategory(decodeTags(it), category) }
+
+    const val MAX_TAGS_LENGTH = 1000
+
     /** Anzeigeform: "en:hazelnut-spreads" → "hazelnut spreads". Freitext bleibt unverändert. */
     fun displayName(category: String?): String? {
         if (category.isNullOrBlank()) return null

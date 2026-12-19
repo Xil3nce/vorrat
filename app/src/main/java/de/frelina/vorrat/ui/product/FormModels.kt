@@ -4,6 +4,7 @@ import de.frelina.vorrat.data.db.ProductEntity
 import de.frelina.vorrat.data.db.ProductSource
 import de.frelina.vorrat.data.db.StockEntryEntity
 import de.frelina.vorrat.data.db.newId
+import de.frelina.vorrat.domain.CategoryResolver
 import de.frelina.vorrat.domain.Validated
 import de.frelina.vorrat.domain.Validation
 import de.frelina.vorrat.domain.ValidationError
@@ -12,6 +13,8 @@ data class ProductForm(
     val name: String = "",
     val brand: String = "",
     val category: String = "",
+    /** Alle OFF-Kategorie-Tags; gelten nur, solange sie zur [category] passen (sonst beim Speichern verworfen). */
+    val categoryTags: String? = null,
     val packageSize: String = "",
     val unitId: String? = null,
     val barcode: String = "",
@@ -40,6 +43,7 @@ data class ProductForm(
             name = nameV.value,
             brand = brand.trim().ifEmpty { null },
             category = category.trim().ifEmpty { null },
+            categoryTags = CategoryResolver.validTags(categoryTags, category),
             packageSize = sizeV.value,
             unitId = unitId,
             barcode = barcode.trim().ifEmpty { null },
@@ -54,6 +58,7 @@ data class ProductForm(
             name = p.name,
             brand = p.brand.orEmpty(),
             category = p.category.orEmpty(),
+            categoryTags = p.categoryTags,
             packageSize = p.packageSize?.toPlainString().orEmpty(),
             unitId = p.unitId,
             barcode = p.barcode.orEmpty(),
@@ -73,6 +78,7 @@ data class ProductFields(
     val barcode: String?,
     val minStock: Int? = null,
     val ingredientGroup: String? = null,
+    val categoryTags: String? = null,
 ) {
     fun toNewEntity(imagePath: String?, source: ProductSource, now: Long) = ProductEntity(
         barcode = barcode,
@@ -87,6 +93,7 @@ data class ProductFields(
         updatedAt = now,
         minStock = minStock,
         ingredientGroup = ingredientGroup,
+        categoryTags = categoryTags,
     )
 
     fun applyTo(p: ProductEntity, imagePath: String?) = p.copy(
@@ -99,6 +106,7 @@ data class ProductFields(
         imagePath = imagePath,
         minStock = minStock,
         ingredientGroup = ingredientGroup,
+        categoryTags = categoryTags,
     )
 }
 
@@ -189,6 +197,7 @@ fun de.frelina.vorrat.data.purchase.PurchaseDraft.toProductForm() = ProductForm(
     name = name,
     brand = brand,
     category = category,
+    categoryTags = categoryTags,
     packageSize = packageSize,
     unitId = unitId,
     barcode = barcode.orEmpty(),
@@ -215,6 +224,7 @@ fun de.frelina.vorrat.data.purchase.PurchaseDraft.withForms(product: ProductForm
     name = product?.name ?: name,
     brand = product?.brand ?: brand,
     category = product?.category ?: category,
+    categoryTags = if (product != null) product.categoryTags else categoryTags,
     packageSize = product?.packageSize ?: packageSize,
     unitId = if (product != null) product.unitId else unitId,
     barcode = if (product != null) product.barcode.trim().ifEmpty { null } else barcode,

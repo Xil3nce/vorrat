@@ -8,7 +8,8 @@ import org.junit.Test
 
 class IngredientMatcherTest {
 
-    private fun m(name: String, category: String? = null) = IngredientMatcher.match(name, category)
+    private fun m(name: String, category: String? = null, tags: String? = null) =
+        IngredientMatcher.match(name, category, tags)
 
     @Test fun `Gruppen haben eindeutige IDs und Labels`() {
         val all = IngredientGroups.all
@@ -59,6 +60,119 @@ class IngredientMatcherTest {
         assertNull(m(""))
         assertNull(m("   "))
         assertNull(m("Xyzzy"))
+    }
+
+    @Test fun `Kategorie zaehlt nur mit dem Kopfwort am Ende`() {
+        assertNotEquals("rice", m("Reiswaffeln", "en:rice-cakes"))
+        assertNull(m("Reiswaffeln", "en:rice-cakes"))
+        assertNull(m("Bio Reis Cakes", "rice cakes"))
+        assertNull(m("Hühnersuppe", "en:chicken-soups"))
+        assertNull(m("Irgendwas", "chicken soups"))
+        assertNull(m("Apfelschorle", "en:apple-juices"))
+        assertNull(m("Tomate Mozzarella", "en:tomato-soups"))
+        assertNull(m("Chicken Nuggets", "en:chicken-nuggets"))
+    }
+
+    @Test fun `Mehrzahl und Mehrwort-Stichwoerter in der Kategorie`() {
+        assertEquals("pasta", m("Barilla Nr. 5", "en:pastas"))
+        assertEquals("rice", m("Basmati", "en:rices"))
+        assertEquals("potatoes", m("Irgendwas", "en:potatoes"))
+        assertEquals("apples", m("Irgendwas", "en:apples"))
+        assertEquals("apples", m("Irgendwas", "en:applesauces"))
+        assertEquals("tomato_sauce", m("Barilla Basilico", "en:tomato-sauces"))
+        assertEquals("tomato_sauce", m("Barilla Basilico", "en:pasta-sauces"))
+        assertNotEquals("pasta", m("Barilla Basilico", "en:pasta-sauces"))
+        assertEquals("canned_tomatoes", m("Irgendwas", "en:canned-tomatoes"))
+        assertEquals("pasta", m("Irgendwas", "en:egg-noodles"))
+    }
+
+    @Test fun `Ausgeschlossene Kategorie sperrt auch den Namen`() {
+        assertNull(m("Spaghetti Bolognese", "en:ready-meals"))
+        assertNull(m("Milch Schokolade", "en:cakes"))
+        assertNull(m("Hafermilch", "en:oat-milks"))
+    }
+
+    @Test fun `Widerspruch zwischen Kategorie und Name ist unklar`() {
+        assertNull(m("Philadelphia Frischkaese", "en:cheeses"))
+        assertEquals("cheese", m("Gouda jung", "en:cheeses"))
+        assertEquals("cream_cheese", m("Philadelphia Frischkaese", null))
+    }
+
+    @Test fun `Freitext-Kategorie zaehlt wie ein Name`() {
+        assertEquals("pasta", m("Barilla Nr. 5", "Nudeln"))
+        assertNull(m("Kartoffelsuppe", "Suppe"))
+        assertEquals("pasta", m("Barilla Nr. 5", "Pasta"))
+    }
+
+    @Test fun `Tag-Zuordnung gewinnt, spezifischster zugeordneter Tag zaehlt`() {
+        val tags = "en:plant-based-foods-and-beverages,en:cereals-and-potatoes,en:cereals-and-their-products,en:pastas"
+        assertEquals("pasta", m("Penne Rigate", "en:pastas", tags))
+        assertEquals("pasta", m("Irgendwas", "en:pastas", tags))
+        // gespeicherte Tags gewinnen sogar gegen einen widersprechenden Namen
+        assertEquals("pasta", m("Gouda", "en:pastas", tags))
+        assertEquals(
+            "filled_pasta",
+            m("Tortelloni", "en:stuffed-pastas", "en:foods,en:pastas,en:stuffed-pastas"),
+        )
+        assertEquals(
+            "tomato_sauce",
+            m("Barilla", "en:tomato-sauces", "en:groceries,en:sauces,en:tomato-sauces"),
+        )
+        assertEquals(
+            "minced_meat",
+            m("Hack", "en:minced-meats", "en:meats-and-their-products,en:meats,en:minced-meats"),
+        )
+    }
+
+    @Test fun `Sperr-Tag verhindert die Rohzutat`() {
+        val tags = "en:meats-and-their-products,en:poultries,en:soups,en:chicken-soups"
+        assertNull(m("Hühnersuppe", "en:chicken-soups", tags))
+        assertNotEquals("chicken", m("Chicken Noodle", "en:chicken-soups", tags))
+        assertNull(m("Hähnchenbrust", "en:chicken-soups", tags))
+        // ein spezifischerer zugeordneter Tag hinter dem Sperr-Tag gewinnt
+        assertEquals("stock", m("Brühe", "en:chicken-broths", "en:soups,en:broths,en:chicken-broths"))
+        // fertige Reiswaffeln
+        assertNull(m("Reiswaffeln", "en:rice-cakes", "en:cereals-and-potatoes,en:rices,en:snacks,en:rice-cakes"))
+    }
+
+    @Test fun `Tags ohne Treffer fallen auf die Stichwortsuche zurueck`() {
+        assertEquals("yogurt", m("Sahnejoghurt", "en:desserts-x", "en:foods,en:desserts-x"))
+        assertEquals("pasta", m("Vollkornspaghetti", null, null))
+    }
+
+    @Test fun `veraltete Tags werden ignoriert, wenn die Kategorie geaendert wurde`() {
+        val tags = "en:foods,en:pastas"
+        assertEquals("pasta", m("Irgendwas", "en:pastas", tags))
+        assertNull(m("Irgendwas", "Backwaren", tags))
+        assertEquals("rice", m("Reis", "Backwaren", tags))
+        assertNull(m("Xyzzy", null, tags))
+    }
+
+    @Test fun `Tag-Tabelle ist in sich stimmig`() {
+        val ids = IngredientGroups.all.map { it.id }.toSet()
+        OffCategoryMapping.mappedTags.forEach { tag ->
+            assertTrue(tag, tag.startsWith("en:"))
+            assertTrue(tag, IngredientGroups.isKnown(OffCategoryMapping.groupOf(tag)))
+        }
+        OffCategoryMapping.blockingTags.forEach { assertTrue(it, it.startsWith("en:")) }
+        assertTrue(OffCategoryMapping.mappedTags.intersect(OffCategoryMapping.blockingTags).isEmpty())
+        // jeder Tag gehört zu genau einer bekannten Gruppe
+        assertTrue(OffCategoryMapping.mappedTags.mapNotNull(OffCategoryMapping::groupOf).all { it in ids })
+    }
+
+    @Test fun `Tags werden kodiert und dekodiert`() {
+        val list = listOf("en:foods", "de:nudeln", " en:pastas ", "en:foods")
+        assertEquals("en:foods,en:pastas", CategoryResolver.encodeTags(list))
+        assertNull(CategoryResolver.encodeTags(listOf("de:nudeln")))
+        assertNull(CategoryResolver.encodeTags(null))
+        assertEquals(listOf("en:foods", "en:pastas"), CategoryResolver.decodeTags("en:foods, en:pastas,x"))
+        val long = (1..200).map { "en:category-number-$it" }
+        val kept = CategoryResolver.encodeTags(long)!!
+        assertTrue(kept.length <= CategoryResolver.MAX_TAGS_LENGTH)
+        assertEquals("en:category-number-200", kept.split(',').last())
+        assertEquals("en:foods,en:pastas", CategoryResolver.validTags("en:foods,en:pastas", " en:pastas "))
+        assertNull(CategoryResolver.validTags("en:foods,en:pastas", "Nudeln"))
+        assertNull(CategoryResolver.validTags("en:foods,en:pastas", null))
     }
 
     @Test fun `normalize entfernt Umlaute und Sonderzeichen`() {

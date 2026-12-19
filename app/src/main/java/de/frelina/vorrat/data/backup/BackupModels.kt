@@ -108,6 +108,8 @@ data class ProductDto(
     val openedDays: Int? = null,
     /** Manuelle Zutatengruppe für Rezepte (seit Schema 7). */
     val ingredientGroup: String? = null,
+    /** Alle OFF-Kategorie-Tags kommagetrennt (seit Schema 13; ältere Backups ohne Feld bleiben importierbar). */
+    val categoryTags: String? = null,
 )
 
 @Serializable

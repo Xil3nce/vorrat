@@ -18,14 +18,14 @@ data class PantryEntry(
 )
 
 /** Wirksame Gruppe eines Produkts: manuell gewählte, sonst automatisch erkannte (unbekannte IDs zählen nicht). */
-fun effectiveIngredientGroup(manual: String?, name: String, category: String?): String? =
-    manual?.takeIf(IngredientGroups::isKnown) ?: IngredientMatcher.match(name, category)
+fun effectiveIngredientGroup(manual: String?, name: String, category: String?, categoryTags: String? = null): String? =
+    manual?.takeIf(IngredientGroups::isKnown) ?: IngredientMatcher.match(name, category, categoryTags)
 
 fun StockItem.toPantryEntry() = PantryEntry(
     entryId = entryId,
     productId = productId,
     productName = productName,
-    group = effectiveIngredientGroup(ingredientGroup, productName, category),
+    group = effectiveIngredientGroup(ingredientGroup, productName, category, categoryTags),
     expiry = effectiveExpiry,
     quantity = quantity,
 )

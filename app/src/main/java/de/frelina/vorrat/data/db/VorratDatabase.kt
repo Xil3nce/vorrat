@@ -46,14 +46,14 @@ abstract class VorratDatabase : RoomDatabase() {
     abstract fun shoppingAliasDao(): ShoppingAliasDao
 
     companion object {
-        const val VERSION = 12
+        const val VERSION = 13
         const val NAME = "vorrat.db"
 
         /**
          * Alle Migrationen. Neue Schema-Versionen: VERSION erhöhen, Migration hier ergänzen,
          * exportiertes Schema (app/schemas) committen und einen MigrationTest schreiben.
          */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
 
         /** Startwerte für Einheiten und Menge-Arten beim ersten Anlegen der Datenbank. */
         val SEED_CALLBACK = object : Callback() {
@@ -316,5 +316,13 @@ val MIGRATION_11_12 = object : Migration(11, 12) {
             "CREATE TABLE IF NOT EXISTS `shopping_aliases` (`key` TEXT NOT NULL, `productId` TEXT NOT NULL, " +
                 "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`key`))",
         )
+    }
+}
+
+/** v12 → v13: Alle OFF-Kategorie-Tags am Produkt und im OFF-Cache (genauere automatische Zutatengruppe). */
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `products` ADD COLUMN `categoryTags` TEXT")
+        db.execSQL("ALTER TABLE `lookup_cache` ADD COLUMN `categoryTags` TEXT")
     }
 }

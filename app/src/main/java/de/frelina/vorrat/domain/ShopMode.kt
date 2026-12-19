@@ -91,6 +91,7 @@ object ShopMode {
             name = product?.name ?: name.trim(),
             brand = product?.brand.orEmpty(),
             category = product?.category.orEmpty(),
+            categoryTags = product?.categoryTags,
             packageSize = size?.stripTrailingZeros()?.toPlainString().orEmpty(),
             unitId = if (product != null) product.unitId else unitId.takeIf { size != null },
             imagePath = product?.imagePath,

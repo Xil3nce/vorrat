@@ -405,6 +405,39 @@ class MigrationTest {
         }
     }
 
+    @Test fun `Migration 12 nach 13 ergaenzt OFF-Kategorie-Tags an Produkt und Cache`() {
+        createAt(12) {
+            execSQL(
+                "INSERT INTO products (id, barcode, name, brand, category, packageSize, unitId, imagePath, source, " +
+                    "createdAt, updatedAt, minStock, openedDays, ingredientGroup) VALUES " +
+                    "('p1', '123', 'Penne', NULL, 'en:pastas', NULL, NULL, NULL, 'OPEN_FOOD_FACTS', 1, 2, NULL, NULL, NULL)",
+            )
+            execSQL(
+                "INSERT INTO lookup_cache (barcode, found, name, brand, category, packageSize, unitSymbol, " +
+                    "imagePath, fetchedAt) VALUES ('123', 1, 'Penne', NULL, 'en:pastas', NULL, NULL, NULL, 5)",
+            )
+        }
+        val db = Room.databaseBuilder(context, VorratDatabase::class.java, DB)
+            .addMigrations(*VorratDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            runBlocking {
+                val p = db.productDao().getById("p1")!!
+                assertEquals("en:pastas", p.category)
+                assertNull(p.categoryTags)
+                db.productDao().update(p.copy(categoryTags = "en:foods,en:pastas"))
+                assertEquals("en:foods,en:pastas", db.productDao().getById("p1")!!.categoryTags)
+                val row = db.lookupCacheDao().get("123")!!
+                assertNull(row.categoryTags)
+                db.lookupCacheDao().upsert(row.copy(categoryTags = "en:pastas"))
+                assertEquals("en:pastas", db.lookupCacheDao().get("123")!!.categoryTags)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val DB ="migration-test.db"
 

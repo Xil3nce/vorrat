@@ -128,6 +128,18 @@ class RecipeDataTest : DbTestBase() {
         assertNull(RemoteMapper.product("p", bad)!!.ingredientGroup)
     }
 
+    @Test fun `OFF-Kategorie-Tags am Produkt werden synchronisiert, alte Dokumente ohne Feld laden`() {
+        val p = ProductEntity(
+            id = "p", barcode = null, name = "X", brand = null, category = "en:pastas", packageSize = null, unitId = null,
+            imagePath = null, source = ProductSource.MANUAL, createdAt = 1, updatedAt = 2,
+            categoryTags = "en:plant-based-foods,en:pastas",
+        )
+        assertEquals("en:plant-based-foods,en:pastas", RemoteMapper.product("p", RemoteMapper.toMap(p))!!.categoryTags)
+        assertNull(RemoteMapper.product("p", RemoteMapper.toMap(p) - "categoryTags")!!.categoryTags)
+        val junk = RemoteMapper.toMap(p) + ("categoryTags" to "de:nudeln, en:pastas ,; DROP")
+        assertEquals("en:pastas", RemoteMapper.product("p", junk)!!.categoryTags)
+    }
+
     @Test fun `Fehlendes auf die Einkaufsliste ohne Duplikate`() = runBlocking {
         val shopping = ShoppingRepository(db.shoppingDao(), db.productDao(), db.stockEntryDao(), db.unitDao(), writer, images, aliases)
         assertEquals(2, shopping.addMissing(listOf("Eier", "Mehl", " ")))

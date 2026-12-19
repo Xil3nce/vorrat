@@ -25,6 +25,8 @@ data class ProductPrefill(
     val packageSize: java.math.BigDecimal?,
     val unitSymbol: String?,
     val imagePath: String?,
+    /** Alle OFF-Kategorie-Tags kommagetrennt (siehe CategoryResolver.encodeTags). */
+    val categoryTags: String? = null,
 )
 
 /** Ergebnis eines Scans (siehe ScanScreen: drei Zustände). */
@@ -108,6 +110,7 @@ class ScanRepository @Inject constructor(
                         nutrition = NutritionParser.encode(p.nutrition),
                         nutritionLoaded = true,
                         openedDays = p.openedDays,
+                        categoryTags = p.categoryTags,
                     )
                     cacheDao.get(barcode)?.imagePath?.let { imageStore.delete(it) }
                     cacheDao.upsert(cached)
@@ -193,6 +196,7 @@ class ScanRepository @Inject constructor(
                             nutrition = encoded,
                             nutritionLoaded = true,
                             openedDays = p.openedDays,
+                            categoryTags = p.categoryTags,
                         )
                     },
                 )
@@ -213,7 +217,7 @@ class ScanRepository @Inject constructor(
     }
 
     private fun LookupCacheEntity.toPrefill() =
-        ProductPrefill(barcode, name, brand, category, packageSize, unitSymbol, imagePath)
+        ProductPrefill(barcode, name, brand, category, packageSize, unitSymbol, imagePath, categoryTags)
 
     companion object {
         /** "Nicht gefunden" wird 24 h gecacht, danach erneut gefragt (OFF wächst ständig). */

@@ -89,7 +89,7 @@ class BackupRoundTripTest : DbTestBase() {
         db.shoppingDao().upsert(
             de.frelina.vorrat.data.db.ShoppingItemEntity(productId = null, name = "Brot", quantity = 1, note = null, createdAt = 8),
         )
-        db.productDao().update(db.productDao().getById(p1)!!.copy(ingredientGroup = "cream"))
+        db.productDao().update(db.productDao().getById(p1)!!.copy(ingredientGroup = "cream", categoryTags = "en:foods,en:hazelnut-spreads"))
         db.recipeDao().upsert(
             de.frelina.vorrat.data.db.RecipeEntity(
                 id = "r1", title = "Suppe", minutes = 30, servings = 2,
@@ -126,6 +126,7 @@ class BackupRoundTripTest : DbTestBase() {
 
         assertEquals(before, snapshot())
         assertEquals("cream", db.productDao().getById(p1)!!.ingredientGroup)
+        assertEquals("en:foods,en:hazelnut-spreads", db.productDao().getById(p1)!!.categoryTags)
         assertEquals("Suppe", db.recipeDao().getById("r1")!!.title)
         assertEquals(14, db.departmentDao().getAll().size)
         assertEquals(2, db.departmentAssignmentDao().getAll().size)

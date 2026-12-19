@@ -104,6 +104,7 @@ class OpenFoodFactsSource @Inject constructor(
                     // `brands` ist eine kommagetrennte Liste → erste Marke verwenden.
                     brand = product.brands?.split(',')?.map { it.trim() }?.firstOrNull { it.isNotEmpty() },
                     category = CategoryResolver.mostSpecific(product.categoriesTags),
+                    categoryTags = CategoryResolver.encodeTags(product.categoriesTags),
                     packageSize = quantity?.size,
                     unitSymbol = quantity?.unitSymbol,
                     imageUrl = product.imageFrontUrl?.takeIf { it.isNotBlank() }
@@ -142,6 +143,7 @@ class OpenFoodFactsSource @Inject constructor(
                     name = name,
                     brand = firstBrand(hit.brands),
                     category = CategoryResolver.mostSpecific(hit.categoriesTags),
+                    categoryTags = CategoryResolver.encodeTags(hit.categoriesTags),
                     packageSize = quantity?.size,
                     unitSymbol = quantity?.unitSymbol,
                     imageUrl = hit.imageFrontSmallUrl?.takeIf { it.isNotBlank() },

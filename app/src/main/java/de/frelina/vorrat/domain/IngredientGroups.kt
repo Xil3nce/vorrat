@@ -143,7 +143,7 @@ object IngredientGroups {
         g("coconut_milk", "Kokosmilch", "kokosmilch, kokosnussmilch, kokoscreme, coconut milk", "coconut milk, coconut cream"),
         g("stock", "Brühe", "brühe, bouillon, gemüsebrühe, hühnerbrühe, rinderbrühe, =fond, brühwürfel, gemüsefond, " +
             "instantbrühe, suppenwürfel", "broth, bouillon, stock cube, stock"),
-        g("apples", "Äpfel", "apfel, äpfel, apfelmus", "apple, apples, applesauce"),
+        g("apples", "Äpfel", "apfel, äpfel, apfelmus", "apple, apples, applesauce, apple sauce"),
         g("bananas", "Bananen", "banane, bananen", "banana, bananas"),
         g("lemons", "Zitronen / Limetten", "zitrone, zitronen, limette, limetten", "lemon, lemons, lime, limes"),
         g("oats", "Haferflocken / Müsli", "haferflocken, haferflocke, hafer, müsli, porridge, kernige haferflocken",
@@ -205,17 +205,58 @@ object IngredientGroups {
         "essiggurke", "gewürzgurke", "senfgurke", "pickle", "gherkin", "dillgurke", "fondue", "fondant",
         "milchschnitte", "kinderschokolade", "milchschokolade", "gummibär", "kaugummi",
     )
+
+    /**
+     * Englische Gegenstücke für die Kategorie-Suche (Kopfwort am Ende der Kategorie, Mehrzahl-s wird toleriert):
+     * verarbeitete Produkte, die kein Rohstoff einer Gruppe sind ("chicken soups", "apple juices", "rice cakes").
+     * Gewinnt eines davon gegen die Gruppen-Stichwörter, ist die Kategorie "verarbeitet" → keine Gruppe. Längere
+     * Stichwörter einer Gruppe schlagen sie ("tomato sauce" → Tomatensoße, nicht "sauce").
+     */
+    internal val excludedCategory: List<String> = listOf(
+        "soup", "juice", "nectar", "smoothie", "drink", "beverage", "soda", "lemonade", "cola", "beer", "wine",
+        "cider", "spirit", "liqueur", "cocktail", "tea", "coffee", "flavoured water", "flavored water", "tonic water",
+        "cake", "biscuit", "cookie", "cracker", "wafer", "waffle", "pretzel", "snack", "chip", "crisp",
+        "sauce", "spread", "dessert", "pudding", "custard", "mousse", "dessert cream", "sweet", "candy", "candies",
+        "confectionery", "confectioneries", "gummy", "gummies", "lollipop", "praline", "truffle", "marzipan",
+        "jam", "jelly", "jellies", "marmalade", "compote", "sorbet", "ready meal", "meal", "dish", "pizza", "quiche",
+        "sandwich", "burger", "nugget", "patty", "patties", "pie", "pastry", "pastries", "potato salad",
+        "pasta salad", "rice salad", "fruit salad", "bean salad", "egg salad", "meat salad", "tuna salad",
+        "milk alternative", "milk substitute", "oat milk", "soy milk", "soya milk", "almond milk", "rice milk",
+        "plant milk", "plant based milk", "nut milk", "nut butter", "almond butter", "cocoa butter", "shea butter",
+        "coffee bean", "cocoa bean", "vanilla bean", "pineapple", "baby food", "pet food",
+    )
 }
 
-/** Ordnet Produktnamen und Open-Food-Facts-Kategorien einer Zutatengruppe zu. */
+/**
+ * Ordnet Produktnamen und Open-Food-Facts-Kategorien einer Zutatengruppe zu.
+ *
+ * Reihenfolge in [match]:
+ * 1. Exakte Tag-Zuordnung ([OffCategoryMapping]) über die gespeicherte Tag-Liste (nur wenn sie noch zur Kategorie
+ *    passt, siehe [CategoryResolver.tagsMatchCategory]). Gruppen-Tag → Ergebnis (zuverlässig, gewinnt auch gegen den
+ *    Namen); Sperr-Tag (verarbeitetes Produkt) → null.
+ * 2. Sonst Stichwortsuche: Kategorie (englisch, nur das Kopfwort am Ende zählt, siehe [matchCategory]) und Name
+ *    (deutsch). Ergibt die Kategorie eine Gruppe und der Name eine andere, ist das Ergebnis unklar (null); ist
+ *    die Kategorie ausdrücklich "verarbeitet" (ausgeschlossen), ebenfalls null.
+ */
 object IngredientMatcher {
 
     private class Keyword(val text: String, val exact: Boolean, val groupId: String?)
 
-    private val nameIndex: List<Keyword> by lazy { buildIndex(excludedAlso = true) { it.nameKeywords } }
-    private val categoryIndex: List<Keyword> by lazy { buildIndex(excludedAlso = true) { it.categoryKeywords } }
+    /** Ergebnis der Kategorie-Suche. */
+    private sealed interface CategoryResult {
+        data class Group(val id: String) : CategoryResult
+        data object Excluded : CategoryResult
+        data object None : CategoryResult
+    }
 
-    private fun buildIndex(excludedAlso: Boolean, pick: (IngredientGroup) -> List<String>): List<Keyword> {
+    private val nameIndex: List<Keyword> by lazy { buildIndex(IngredientGroups.excluded) { it.nameKeywords } }
+    private val categoryIndex: List<Keyword> by lazy {
+        buildIndex(IngredientGroups.excluded + IngredientGroups.excludedCategory) { it.categoryKeywords }
+    }
+
+    private val TAG_PREFIX = Regex("^[a-z]{2}:")
+
+    private fun buildIndex(excluded: List<String>, pick: (IngredientGroup) -> List<String>): List<Keyword> {
         val list = mutableListOf<Keyword>()
         IngredientGroups.all.forEach { group ->
             pick(group).forEach { raw ->
@@ -224,11 +265,9 @@ object IngredientMatcher {
                 if (text.isNotEmpty()) list += Keyword(text, exactMarker || text.length < MIN_AFFIX_LENGTH, group.id)
             }
         }
-        if (excludedAlso) {
-            IngredientGroups.excluded.forEach { raw ->
-                val text = normalize(raw)
-                list += Keyword(text, text.length < MIN_AFFIX_LENGTH, null)
-            }
+        excluded.forEach { raw ->
+            val text = normalize(raw)
+            if (text.isNotEmpty()) list += Keyword(text, text.length < MIN_AFFIX_LENGTH, null)
         }
         return list
     }
@@ -253,22 +292,55 @@ object IngredientMatcher {
     }
 
     /**
-     * Gruppen-ID für ein Produkt: erst die (spezifischste) OFF-Kategorie, dann der Produktname.
-     * Bei mehreren Treffern gewinnt das längste Stichwort (Kopf eines Kompositums zählt mehr),
-     * z. B. "Sahnejoghurt" → Joghurt, nicht Sahne. null, wenn unklar.
+     * Gruppen-ID für ein Produkt (null, wenn unklar). Siehe Klassenbeschreibung für die Reihenfolge.
+     *
+     * @param category spezifischste OFF-Kategorie ("en:pastas") oder vom Nutzer getippter Freitext
+     * @param categoryTags alle OFF-Kategorie-Tags kommagetrennt (siehe [CategoryResolver.encodeTags]); null bei
+     *   älteren Produkten ohne gespeicherte Tags
+     *
+     * Freitext-Kategorien (ohne Sprachpräfix wie "en:") werden zuerst wie eine OFF-Kategorie gelesen; passt kein
+     * englisches Stichwort, zählt der Text wie ein Produktname (deutsche Stichwörter, z. B. "Nudeln").
+     * Beim Namen gewinnt das längste Stichwort (Kopf eines Kompositums zählt mehr), z. B. "Sahnejoghurt" → Joghurt,
+     * nicht Sahne.
      */
-    fun match(name: String, category: String?): String? {
-        if (!category.isNullOrBlank()) {
-            matchText(category, categoryIndex)?.let { return it.groupId }
+    fun match(name: String, category: String?, categoryTags: String? = null): String? {
+        val tags = CategoryResolver.decodeTags(categoryTags)
+        if (CategoryResolver.tagsMatchCategory(tags, category)) {
+            when (val verdict = OffCategoryMapping.classify(tags)) {
+                is TagVerdict.Group -> return verdict.groupId
+                TagVerdict.Blocked -> return null
+                TagVerdict.Unknown -> Unit
+            }
         }
-        return matchText(name, nameIndex)?.groupId
+        val fromName = matchText(name, nameIndex)?.groupId
+        return when (val fromCategory = matchCategory(category)) {
+            is CategoryResult.Group -> fromCategory.id.takeIf { fromName == null || fromName == it }
+            CategoryResult.Excluded -> null
+            CategoryResult.None -> fromName
+        }
     }
 
     /** Wie [match] nur für einen freien Namen (z. B. Zutat eines eigenen Rezepts). */
     fun matchName(name: String): String? = match(name, null)
 
+    private fun matchCategory(category: String?): CategoryResult {
+        if (category.isNullOrBlank()) return CategoryResult.None
+        // "en:rice-cakes" → "rice cakes"; Freitext bleibt unverändert.
+        val shown = CategoryResolver.displayName(category) ?: return CategoryResult.None
+        val isTag = TAG_PREFIX.containsMatchIn(category.trim())
+        val keyword = bestCategoryKeyword(shown)
+            ?: (if (isTag) null else bestKeyword(shown, nameIndex))
+            ?: return CategoryResult.None
+        return keyword.groupId?.let { CategoryResult.Group(it) } ?: CategoryResult.Excluded
+    }
+
     /** Bester Treffer; ein ausgeschlossenes Stichwort als Gewinner ergibt null (kein Fallback auf Schwächere). */
     private fun matchText(raw: String, index: List<Keyword>): Keyword? {
+        val best = bestKeyword(raw, index) ?: return null
+        return best.takeIf { it.groupId != null }
+    }
+
+    private fun bestKeyword(raw: String, index: List<Keyword>): Keyword? {
         val text = " " + normalize(raw) + " "
         if (text.isBlank()) return null
         var best: Keyword? = null
@@ -280,7 +352,41 @@ object IngredientMatcher {
                 bestScore = score
             }
         }
-        return best?.takeIf { it.groupId != null }
+        return best
+    }
+
+    /**
+     * Kategorie-Suche: Das Kopfwort einer englischen Kategorie steht am Ende ("rice cakes" = Kuchen, nicht Reis);
+     * nur Stichwörter, die den Text beenden, zählen. Eine Mehrzahl-Endung (s/es) ist erlaubt ("pastas").
+     * Gibt auch ausgeschlossene Stichwörter zurück ([Keyword.groupId] = null).
+     */
+    private fun bestCategoryKeyword(raw: String): Keyword? {
+        val text = " " + normalize(raw) + " "
+        if (text.isBlank()) return null
+        var best: Keyword? = null
+        var bestScore = 0
+        for (k in categoryIndex) {
+            val score = categoryScore(text, k)
+            if (score > bestScore) {
+                best = k
+                bestScore = score
+            }
+        }
+        return best
+    }
+
+    private fun categoryScore(text: String, k: Keyword): Int {
+        var from = 0
+        var best = 0
+        while (true) {
+            val i = text.indexOf(k.text, from)
+            if (i < 0) return best
+            val rest = text.substring(i + k.text.length)
+            val atEnd = rest == " " || rest == "s " || rest == "es "
+            val startOk = text[i - 1] == ' '
+            if (atEnd && (startOk || !k.exact)) best = maxOf(best, k.text.length)
+            from = i + 1
+        }
     }
 
     private fun score(text: String, k: Keyword): Int {

@@ -9,6 +9,7 @@ import de.frelina.vorrat.data.db.MealPlanEntity
 import de.frelina.vorrat.data.db.ProductEntity
 import de.frelina.vorrat.data.db.ProductSource
 import de.frelina.vorrat.data.db.ShoppingItemEntity
+import de.frelina.vorrat.domain.CategoryResolver
 import de.frelina.vorrat.domain.OpenedLogic
 import de.frelina.vorrat.data.db.QuantityTypeEntity
 import de.frelina.vorrat.data.db.RecipeEntity
@@ -54,6 +55,7 @@ object RemoteMapper {
         "minStock" to p.minStock?.toLong(),
         "openedDays" to p.openedDays?.toLong(),
         "ingredientGroup" to p.ingredientGroup,
+        "categoryTags" to p.categoryTags,
     )
 
     fun toMap(e: StockEntryEntity): Map<String, Any?> = mapOf(
@@ -189,6 +191,7 @@ object RemoteMapper {
             minStock = m.long("minStock")?.toInt()?.takeIf { it in 1..MAX_COUNT },
             openedDays = m.long("openedDays")?.toInt()?.takeIf { it in 0..OpenedLogic.MAX_DAYS },
             ingredientGroup = m.str("ingredientGroup")?.takeIf { GROUP_ID.matches(it) },
+            categoryTags = CategoryResolver.encodeTags(CategoryResolver.decodeTags(m.str("categoryTags"))),
         )
     }
 

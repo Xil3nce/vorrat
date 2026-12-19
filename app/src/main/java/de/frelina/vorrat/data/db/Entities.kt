@@ -95,6 +95,8 @@ data class ProductEntity(
     val openedDays: Int? = null,
     /** Manuell gewählte Zutatengruppe für Rezepte (ID aus IngredientGroups); null = automatisch erkennen. Seit Schema 7. */
     val ingredientGroup: String? = null,
+    /** Alle OFF-Kategorie-Tags kommagetrennt (allgemein → spezifisch, siehe CategoryResolver.encodeTags). Seit Schema 13. */
+    val categoryTags: String? = null,
 )
 
 @Entity(
@@ -266,6 +268,8 @@ data class LookupCacheEntity(
     @ColumnInfo(defaultValue = "0") val nutritionLoaded: Boolean = false,
     /** Haltbarkeit nach dem Öffnen laut OFF-Lagerhinweis (Tage), falls erkennbar. Seit Schema 5. */
     val openedDays: Int? = null,
+    /** Alle OFF-Kategorie-Tags kommagetrennt (siehe ProductEntity.categoryTags). Seit Schema 13. */
+    val categoryTags: String? = null,
 )
 
 /**

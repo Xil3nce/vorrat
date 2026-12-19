@@ -17,6 +17,7 @@ import de.frelina.vorrat.data.db.VorratDatabase
 import de.frelina.vorrat.data.image.ImageStore
 import de.frelina.vorrat.data.sync.RemoteMapper
 import de.frelina.vorrat.data.sync.RemoteWriter
+import de.frelina.vorrat.domain.CategoryResolver
 import de.frelina.vorrat.domain.DepartmentDefaults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -102,6 +103,7 @@ class BackupManager @Inject constructor(
                 minStock = it.minStock,
                 openedDays = it.openedDays,
                 ingredientGroup = it.ingredientGroup,
+                categoryTags = it.categoryTags,
             )
         },
         stockEntries = db.stockEntryDao().getAll().map {
@@ -242,6 +244,7 @@ class BackupManager @Inject constructor(
                             minStock = it.minStock?.takeIf { n -> n > 0 },
                             openedDays = it.openedDays?.takeIf { n -> n >= 0 },
                             ingredientGroup = it.ingredientGroup?.takeIf { g -> g.matches(GROUP_ID) },
+                            categoryTags = CategoryResolver.encodeTags(CategoryResolver.decodeTags(it.categoryTags)),
                         )
                     },
                 )

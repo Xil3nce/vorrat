@@ -28,6 +28,8 @@ data class StockItem(
     val nfcTagId: String? = null,
     /** Manuell gewählte Zutatengruppe des Produkts (null = automatisch). */
     val ingredientGroup: String? = null,
+    /** OFF-Kategorie-Tags des Produkts (siehe ProductEntity.categoryTags). */
+    val categoryTags: String? = null,
 ) {
     /** Maßgebliches Datum: Ablaufdatum oder – bei geöffneten Packungen – das frühere "verbrauchen bis". */
     val effectiveExpiry: LocalDate?

@@ -117,6 +117,7 @@ internal fun shoppingInputs(list: ShoppingList): List<BoardInput<ShoppingPayload
             category = s.product.category,
             manualGroup = s.product.ingredientGroup,
             payload = ShoppingPayload.Short(s),
+            categoryTags = s.product.categoryTags,
         )
     } + list.items.map { e ->
         val payload = ShoppingPayload.Item(e)
@@ -127,6 +128,7 @@ internal fun shoppingInputs(list: ShoppingList): List<BoardInput<ShoppingPayload
             category = e.product?.category,
             manualGroup = e.product?.ingredientGroup,
             payload = payload,
+            categoryTags = e.product?.categoryTags,
         )
     }
 

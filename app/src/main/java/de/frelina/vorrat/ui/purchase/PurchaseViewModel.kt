@@ -115,6 +115,7 @@ class PurchaseViewModel @Inject constructor(
             barcode = d.barcode,
             imagePath = d.imagePath,
             category = d.category.ifBlank { null },
+            categoryTags = d.categoryTags,
             locationName = d.locationId?.let(locationNames::get),
             quantityTypeSymbol = d.quantityTypeId?.let(symbols::get).orEmpty(),
             frozenAt = if (d.frozen) date(d.frozenAt) ?: java.time.LocalDate.now() else null,

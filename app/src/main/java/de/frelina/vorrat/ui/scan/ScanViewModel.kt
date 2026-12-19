@@ -253,6 +253,7 @@ class ScanViewModel @Inject constructor(
             name = local?.name ?: remote?.name.orEmpty(),
             brand = local?.brand ?: remote?.brand.orEmpty(),
             category = local?.category ?: remote?.category.orEmpty(),
+            categoryTags = if (local != null) local.categoryTags else remote?.categoryTags,
             packageSize = local?.packageSize?.toPlainString()
                 ?: remote?.packageSize?.takeIf { remoteUnit != null }?.toPlainString().orEmpty(),
             unitId = local?.unitId ?: remoteUnit,

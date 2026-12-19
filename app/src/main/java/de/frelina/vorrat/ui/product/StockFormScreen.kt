@@ -635,8 +635,8 @@ private fun ProductExtraFields(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    val detected = remember(form.name, form.category) {
-        de.frelina.vorrat.domain.IngredientMatcher.match(form.name, form.category.ifBlank { null })
+    val detected = remember(form.name, form.category, form.categoryTags) {
+        de.frelina.vorrat.domain.IngredientMatcher.match(form.name, form.category.ifBlank { null }, form.categoryTags)
             ?.let(de.frelina.vorrat.domain.IngredientGroups::label)
     }
     de.frelina.vorrat.ui.components.IngredientGroupField(

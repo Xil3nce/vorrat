@@ -35,6 +35,8 @@ data class PurchaseDraft(
     val name: String = "",
     val brand: String = "",
     val category: String = "",
+    /** OFF-Kategorie-Tags (siehe ProductEntity.categoryTags), solange sie zur [category] passen. */
+    val categoryTags: String? = null,
     val packageSize: String = "",
     val unitId: String? = null,
     val imagePath: String? = null,

@@ -16,6 +16,8 @@ data class LookedUpProduct(
     val nutrition: Nutrition? = null,
     /** Haltbarkeit nach dem Öffnen laut Lagerhinweis (Tage), falls erkennbar. */
     val openedDays: Int? = null,
+    /** Alle kanonischen OFF-Kategorie-Tags kommagetrennt (siehe CategoryResolver.encodeTags). */
+    val categoryTags: String? = null,
 )
 
 enum class LookupErrorKind { NO_NETWORK, TIMEOUT, RATE_LIMITED, SERVER }

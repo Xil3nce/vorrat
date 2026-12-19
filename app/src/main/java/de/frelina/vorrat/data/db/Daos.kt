@@ -244,7 +244,7 @@ interface StockEntryDao {
         const val STOCK_ITEM_SELECT = """
             SELECT e.id AS entryId, e.productId, e.locationId, e.level, e.shelf, e.expiryDate,
                    e.quantity, e.quantityTypeId, e.note, e.openedAt, e.openedDays, e.frozenAt, e.nfcTagId,
-                   p.name AS productName, p.brand, p.barcode, p.imagePath, p.category, p.ingredientGroup,
+                   p.name AS productName, p.brand, p.barcode, p.imagePath, p.category, p.categoryTags, p.ingredientGroup,
                    l.name AS locationName, q.symbol AS quantityTypeSymbol
             FROM stock_entries e
             JOIN products p ON p.id = e.productId
