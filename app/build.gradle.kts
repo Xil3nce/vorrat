@@ -31,8 +31,8 @@ android {
         minSdk = 34
         targetSdk = 37
         // Für ein Update beide erhöhen (versionCode immer +1); scripts/publish-release.ps1 liest versionName.
-        versionCode = 60
-        versionName = "2.26.1"
+        versionCode = 61
+        versionName = "2.26.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

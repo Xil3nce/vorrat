@@ -22,8 +22,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import javax.inject.Inject
 
@@ -59,8 +61,13 @@ class SettingsViewModel @Inject constructor(
 
     fun setClaudeApiKey(key: String) = viewModelScope.launch { settings.setClaudeApiKey(key) }
 
-    val winterTheme: StateFlow<Boolean> =
-        settings.winterTheme.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+    /** Startwert ist der gespeicherte Stand (DataStore liegt nach dem App-Start im Speicher), damit der Schalter
+     *  beim Öffnen nicht kurz auf "An" steht und dann umspringt. */
+    val winterTheme: StateFlow<Boolean> = settings.winterTheme.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        runBlocking { settings.winterTheme.first() },
+    )
 
     fun setWinterTheme(enabled: Boolean) = viewModelScope.launch { settings.setWinterTheme(enabled) }
 
