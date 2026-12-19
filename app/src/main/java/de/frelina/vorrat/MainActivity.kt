@@ -16,7 +16,9 @@ import de.frelina.vorrat.ui.household.RootState
 import de.frelina.vorrat.ui.navigation.VorratRoot
 import de.frelina.vorrat.ui.theme.VorratTheme
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -49,9 +51,12 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleIntent(intent)
+        // Gespeicherten Stand vor dem ersten Bild lesen (kleine DataStore-Datei), sonst blitzt beim Start kurz das
+        // Winter-Design auf, obwohl es ausgeschaltet ist.
+        val winterAtStart = runBlocking { settings.winterTheme.first() }
         setContent {
             // Winter-Design (Standard an) wirkt sofort, sobald der Schalter umgelegt wird.
-            val winter by settings.winterTheme.collectAsStateWithLifecycle(initialValue = true)
+            val winter by settings.winterTheme.collectAsStateWithLifecycle(initialValue = winterAtStart)
             VorratTheme(winter = winter) {
                 val household: HouseholdViewModel = hiltViewModel()
                 val root by household.root.collectAsStateWithLifecycle()
