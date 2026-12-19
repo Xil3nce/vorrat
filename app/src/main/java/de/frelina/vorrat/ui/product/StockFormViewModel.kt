@@ -91,6 +91,7 @@ class StockFormViewModel @Inject constructor(
     private val imageStore: ImageStore,
     private val messages: UiMessages,
     private val purchaseDrafts: de.frelina.vorrat.data.purchase.PurchaseDraftStore,
+    private val categoryRules: de.frelina.vorrat.data.repo.CategoryRuleStore,
 ) : ViewModel() {
 
     // Die Routen haben unterschiedliche Argumentnamen → Modus eindeutig bestimmbar.
@@ -133,6 +134,19 @@ class StockFormViewModel @Inject constructor(
         catalogRepository.observeQuantityTypes().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val categories: StateFlow<List<String>> =
         productRepository.observeCategories().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Gelernte Zuordnungen Kategorie → Gruppe (für "Automatisch erkannt"). */
+    val rules: StateFlow<Map<String, String>> =
+        categoryRules.rules.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /**
+     * Gruppe von Hand gewählt → für die Kategorie des Produkts merken; "automatisch" nach einer früheren manuellen
+     * Wahl ([previousGroup]) → die Regel dieser Kategorie wieder löschen (nur wenn sie auf die alte Gruppe zeigt).
+     */
+    private suspend fun learnRule(category: String?, group: String?, previousGroup: String?) {
+        if (group != null) categoryRules.learn(category, group)
+        else if (previousGroup != null) categoryRules.forget(category, previousGroup)
+    }
 
     /** Namen bisheriger Produkte ohne Barcode (Vorschläge beim Einfrieren, z. B. "Bolognese"). */
     val manualProductNames: StateFlow<List<String>> = productRepository.observeAll()
@@ -285,6 +299,7 @@ class StockFormViewModel @Inject constructor(
                 _state.update { it.copy(product = it.product.copy(imagePath = stored.imagePath)) }
             }
         }
+        if (newProduct) learnRule(fields?.category, fields?.ingredientGroup, draft.ingredientGroup)
         pendingImage = null
         _saved.tryEmit(Unit)
     }
@@ -487,6 +502,7 @@ class StockFormViewModel @Inject constructor(
         val source = if (s.prefilledFromOff) ProductSource.OPEN_FOOD_FACTS else ProductSource.MANUAL
         val product = fields.toNewEntity(image, source, System.currentTimeMillis())
         stockRepository.addProductWithEntry(product, entry)
+        learnRule(fields.category, fields.ingredientGroup, null)
         pendingImage = null
         finish(purchasedProductId = product.id)
     }
@@ -602,6 +618,7 @@ class StockFormViewModel @Inject constructor(
         if (fields == null) return
         if (offerBarcodeConflict(fields.barcode, ownId = product.id)) return
         productRepository.update(fields.applyTo(product, s.product.imagePath))
+        learnRule(fields.category, fields.ingredientGroup, product.ingredientGroup)
         pendingImage = null
         finish()
     }

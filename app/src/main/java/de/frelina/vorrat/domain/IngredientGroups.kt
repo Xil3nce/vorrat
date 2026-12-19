@@ -231,6 +231,9 @@ object IngredientGroups {
  * Ordnet Produktnamen und Open-Food-Facts-Kategorien einer Zutatengruppe zu.
  *
  * Reihenfolge in [match]:
+ * 0. Gelernte Haushaltsregeln (Kategorie → Gruppe, siehe [CategoryRules]) – Parameter `rules`; sie stehen auf
+ *    derselben Stufe wie die Tag-Tabelle und gewinnen an demselben Tag. Die manuelle Gruppe am Produkt schlägt
+ *    alles (siehe [effectiveIngredientGroup]).
  * 1. Exakte Tag-Zuordnung ([OffCategoryMapping]) über die gespeicherte Tag-Liste (nur wenn sie noch zur Kategorie
  *    passt, siehe [CategoryResolver.tagsMatchCategory]). Gruppen-Tag → Ergebnis (zuverlässig, gewinnt auch gegen den
  *    Namen); Sperr-Tag (verarbeitetes Produkt) → null.
@@ -303,14 +306,22 @@ object IngredientMatcher {
      * Beim Namen gewinnt das längste Stichwort (Kopf eines Kompositums zählt mehr), z. B. "Sahnejoghurt" → Joghurt,
      * nicht Sahne.
      */
-    fun match(name: String, category: String?, categoryTags: String? = null): String? {
+    fun match(
+        name: String,
+        category: String?,
+        categoryTags: String? = null,
+        rules: Map<String, String> = emptyMap(),
+    ): String? {
         val tags = CategoryResolver.decodeTags(categoryTags)
         if (CategoryResolver.tagsMatchCategory(tags, category)) {
-            when (val verdict = OffCategoryMapping.classify(tags)) {
+            when (val verdict = classify(tags, rules)) {
                 is TagVerdict.Group -> return verdict.groupId
                 TagVerdict.Blocked -> return null
                 TagVerdict.Unknown -> Unit
             }
+        } else {
+            // Ohne gültige Tags (ältere Produkte, Freitext): gelernte Regel für den Kategorietext.
+            CategoryRules.key(category)?.let { rules[it] }?.takeIf(IngredientGroups::isKnown)?.let { return it }
         }
         val fromName = matchText(name, nameIndex)?.groupId
         return when (val fromCategory = matchCategory(category)) {
@@ -318,6 +329,22 @@ object IngredientMatcher {
             CategoryResult.Excluded -> null
             CategoryResult.None -> fromName
         }
+    }
+
+    /**
+     * Wie [OffCategoryMapping.classify], aber mit gelernten Regeln: von hinten durch die Tags; an einem Tag
+     * schlägt die gelernte Regel die Tabelle und den Sperr-Tag, ein Sperr-Tag weiter hinten sperrt aber auch vor
+     * einer Regel auf einem allgemeineren Tag.
+     */
+    private fun classify(tags: List<String>, rules: Map<String, String>): TagVerdict {
+        if (rules.isEmpty()) return OffCategoryMapping.classify(tags)
+        for (i in tags.indices.reversed()) {
+            val tag = tags[i]
+            rules[tag]?.takeIf(IngredientGroups::isKnown)?.let { return TagVerdict.Group(it) }
+            OffCategoryMapping.groupOf(tag)?.let { return TagVerdict.Group(it) }
+            if (OffCategoryMapping.isBlocking(tag)) return TagVerdict.Blocked
+        }
+        return TagVerdict.Unknown
     }
 
     /** Wie [match] nur für einen freien Namen (z. B. Zutat eines eigenen Rezepts). */

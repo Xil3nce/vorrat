@@ -10,6 +10,7 @@ import de.frelina.vorrat.data.db.ProductEntity
 import de.frelina.vorrat.data.db.PurchaseDraftEntity
 import de.frelina.vorrat.data.db.QuantityTypeEntity
 import de.frelina.vorrat.data.db.RecipeEntity
+import de.frelina.vorrat.data.db.CategoryRuleEntity
 import de.frelina.vorrat.data.db.ShoppingAliasEntity
 import de.frelina.vorrat.data.db.ShoppingItemEntity
 import de.frelina.vorrat.data.db.StapleEntity
@@ -99,15 +100,24 @@ class SyncApplier(private val db: VorratDatabase) {
         RemoteCollection.HISTORY -> RemoteMapper.history(id, data)
         RemoteCollection.PURCHASES -> RemoteMapper.purchase(id, data)
         RemoteCollection.SHOPPING_ALIASES -> RemoteMapper.alias(id, data)
+        RemoteCollection.CATEGORY_RULES -> RemoteMapper.categoryRule(id, data)
         RemoteCollection.IMAGES -> null
     }
 
     /** Gemerkte Listennamen haben den URL-kodierten Schlüssel als Dokument-ID; lokal gilt der Schlüssel selbst. */
     private fun localId(collection: RemoteCollection, docId: String): String =
-        if (collection == RemoteCollection.SHOPPING_ALIASES) RemoteMapper.aliasKeyFromDocId(docId) else docId
+        if (collection == RemoteCollection.SHOPPING_ALIASES || collection == RemoteCollection.CATEGORY_RULES) {
+            RemoteMapper.aliasKeyFromDocId(docId)
+        } else {
+            docId
+        }
 
     private fun localKey(entity: Any, docId: String): String =
-        if (entity is ShoppingAliasEntity) entity.key else docId
+        when (entity) {
+            is ShoppingAliasEntity -> entity.key
+            is CategoryRuleEntity -> entity.key
+            else -> docId
+        }
 
     private suspend fun localIds(collection: RemoteCollection): List<String> = when (collection) {
         RemoteCollection.UNITS -> db.unitDao().getIds()
@@ -124,6 +134,7 @@ class SyncApplier(private val db: VorratDatabase) {
         RemoteCollection.HISTORY -> db.historyDao().getIds()
         RemoteCollection.PURCHASES -> db.purchaseDraftDao().getIds()
         RemoteCollection.SHOPPING_ALIASES -> db.shoppingAliasDao().getIds()
+        RemoteCollection.CATEGORY_RULES -> db.categoryRuleDao().getIds()
         RemoteCollection.IMAGES -> emptyList()
     }
 
@@ -183,6 +194,7 @@ class SyncApplier(private val db: VorratDatabase) {
         is HistoryEventEntity -> db.historyDao().upsert(entity).let { true }
         is PurchaseDraftEntity -> db.purchaseDraftDao().upsert(entity).let { true }
         is ShoppingAliasEntity -> db.shoppingAliasDao().upsert(entity).let { true }
+        is CategoryRuleEntity -> db.categoryRuleDao().upsert(entity).let { true }
         else -> true
     }
 
@@ -197,6 +209,7 @@ class SyncApplier(private val db: VorratDatabase) {
         RemoteCollection.HISTORY -> db.historyDao().deleteById(id).let { true }
         RemoteCollection.PURCHASES -> db.purchaseDraftDao().deleteById(id).let { true }
         RemoteCollection.SHOPPING_ALIASES -> db.shoppingAliasDao().deleteByKey(id).let { true }
+        RemoteCollection.CATEGORY_RULES -> db.categoryRuleDao().deleteByKey(id).let { true }
         // Bestandseinträge des Produkts entfernt der Fremdschlüssel (CASCADE).
         RemoteCollection.PRODUCTS -> db.productDao().deleteById(id).let { true }
         RemoteCollection.LOCATIONS ->

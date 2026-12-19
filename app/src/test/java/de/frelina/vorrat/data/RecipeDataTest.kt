@@ -140,6 +140,17 @@ class RecipeDataTest : DbTestBase() {
         assertEquals("en:pastas", RemoteMapper.product("p", junk)!!.categoryTags)
     }
 
+    @Test fun `Gelernte Regel wird gemappt und validiert`() {
+        val rule = de.frelina.vorrat.data.db.CategoryRuleEntity("en:cheeses", "cream_cheese", 5)
+        val docId = RemoteMapper.aliasDocId(rule.key)
+        assertEquals(rule, RemoteMapper.categoryRule(docId, RemoteMapper.toMap(rule)))
+        // ohne Feld "key": Schluessel aus der Dokument-ID
+        assertEquals("en:cheeses", RemoteMapper.categoryRule(docId, mapOf("groupId" to "cream_cheese"))!!.key)
+        assertNull(RemoteMapper.categoryRule(docId, mapOf("key" to "x", "groupId" to "Boese; DROP")))
+        assertNull(RemoteMapper.categoryRule(docId, mapOf("key" to "x")))
+        assertNull(RemoteMapper.categoryRule("..", mapOf("key" to "..", "groupId" to "cheese")))
+    }
+
     @Test fun `Fehlendes auf die Einkaufsliste ohne Duplikate`() = runBlocking {
         val shopping = ShoppingRepository(db.shoppingDao(), db.productDao(), db.stockEntryDao(), db.unitDao(), writer, images, aliases)
         assertEquals(2, shopping.addMissing(listOf("Eier", "Mehl", " ")))

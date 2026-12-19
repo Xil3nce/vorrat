@@ -1,5 +1,6 @@
 package de.frelina.vorrat.data.sync
 
+import de.frelina.vorrat.data.db.CategoryRuleEntity
 import de.frelina.vorrat.data.db.DepartmentAssignmentEntity
 import de.frelina.vorrat.data.db.DepartmentEntity
 import de.frelina.vorrat.data.db.HistoryAction
@@ -148,6 +149,12 @@ object RemoteMapper {
         "key" to a.key,
         "productId" to a.productId,
         "updatedAt" to a.updatedAt,
+    )
+
+    fun toMap(r: CategoryRuleEntity): Map<String, Any?> = mapOf(
+        "key" to r.key,
+        "groupId" to r.groupId,
+        "updatedAt" to r.updatedAt,
     )
 
     fun location(id: String, m: Map<String, Any?>): LocationEntity? {
@@ -319,6 +326,14 @@ object RemoteMapper {
         if (!isValidAliasKey(key)) return null
         val productId = m.str("productId")?.takeIf { it.isNotBlank() && it.length <= MAX_ID_LENGTH } ?: return null
         return ShoppingAliasEntity(key = key, productId = productId, updatedAt = m.long("updatedAt") ?: 0)
+    }
+
+    /** Gelernte Regel Kategorie → Gruppe: Schlüssel im Feld "key" (Fallback: dekodierte Dokument-ID), Gruppe im ID-Format. */
+    fun categoryRule(docId: String, m: Map<String, Any?>): CategoryRuleEntity? {
+        val key = m.str("key") ?: aliasKeyFromDocId(docId)
+        if (!isValidAliasKey(key)) return null
+        val groupId = m.str("groupId")?.takeIf { GROUP_ID.matches(it) } ?: return null
+        return CategoryRuleEntity(key = key, groupId = groupId, updatedAt = m.long("updatedAt") ?: 0)
     }
 
     /** Bild des Artikels (für das Nachladen auf dem anderen Handy). */

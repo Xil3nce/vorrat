@@ -128,10 +128,19 @@ class SettingsRepository @Inject constructor(
     suspend fun lastNotifiedDate(): LocalDate? =
         dataStore.data.first()[LAST_NOTIFIED]?.let(LocalDate::ofEpochDay)
 
+    /** Produkte, für die das Nachladen der OFF-Kategorie-Tags schon versucht wurde (nur dieses Gerät). */
+    suspend fun categoryTagsTried(): Set<String> = dataStore.data.first()[CATEGORY_TAGS_TRIED].orEmpty()
+
+    suspend fun addCategoryTagsTried(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        dataStore.edit { it[CATEGORY_TAGS_TRIED] = it[CATEGORY_TAGS_TRIED].orEmpty() + ids }
+    }
+
     suspend fun setLastNotifiedDate(date: LocalDate) =
         dataStore.edit { it[LAST_NOTIFIED] = date.toEpochDay() }
 
     private companion object {
+        val CATEGORY_TAGS_TRIED = androidx.datastore.preferences.core.stringSetPreferencesKey("category_tags_tried")
         val ENABLED = booleanPreferencesKey("reminders_enabled")
         val HOUR = intPreferencesKey("reminder_hour")
         val MINUTE = intPreferencesKey("reminder_minute")

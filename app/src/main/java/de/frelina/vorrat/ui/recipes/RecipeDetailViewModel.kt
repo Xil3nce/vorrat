@@ -15,7 +15,7 @@ import de.frelina.vorrat.data.repo.ShoppingRepository
 import de.frelina.vorrat.data.repo.StockRepository
 import de.frelina.vorrat.domain.RecipeMatch
 import de.frelina.vorrat.domain.RecipeMatcher
-import de.frelina.vorrat.domain.toPantryEntry
+import de.frelina.vorrat.data.repo.CategoryRuleStore
 import de.frelina.vorrat.ui.components.MessageTone
 import de.frelina.vorrat.ui.components.UiMessage
 import de.frelina.vorrat.ui.components.UiMessages
@@ -44,6 +44,7 @@ class RecipeDetailViewModel @Inject constructor(
     private val stockRepository: StockRepository,
     private val messages: UiMessages,
     private val trash: de.frelina.vorrat.data.repo.TrashRepository,
+    categoryRules: CategoryRuleStore,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<RecipeDetailRoute>()
@@ -52,11 +53,11 @@ class RecipeDetailViewModel @Inject constructor(
     /** Vom Wochenplan vorgegebene Personenzahl (null = wie im Rezept). */
     val initialPersons: Int? = route.persons
 
-    val state: StateFlow<RecipeDetailUiState> = combine(recipes.observe(recipeId), stockRepository.observeItems()) { recipe, items ->
+    val state: StateFlow<RecipeDetailUiState> = combine(recipes.observe(recipeId), categoryRules.observePantry(stockRepository.observeItems())) { recipe, pantry ->
         val today = LocalDate.now()
         RecipeDetailUiState(
             loading = false,
-            match = recipe?.let { RecipeMatcher.evaluate(it, items.map { item -> item.toPantryEntry() }, today) },
+            match = recipe?.let { RecipeMatcher.evaluate(it, pantry, today) },
             today = today,
         )
     }.flowOn(Dispatchers.Default)

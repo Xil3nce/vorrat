@@ -148,6 +148,49 @@ class IngredientMatcherTest {
         assertNull(m("Xyzzy", null, tags))
     }
 
+    private fun r(name: String, category: String?, tags: String?, rules: Map<String, String>) =
+        IngredientMatcher.match(name, category, tags, rules)
+
+    @Test fun `gelernte Regel schlaegt die Tag-Tabelle am selben Tag`() {
+        val tags = "en:foods,en:cheeses"
+        assertEquals("cheese", r("Gouda", "en:cheeses", tags, emptyMap()))
+        assertEquals("cream_cheese", r("Gouda", "en:cheeses", tags, mapOf("en:cheeses" to "cream_cheese")))
+    }
+
+    @Test fun `gelernte Regel schlaegt einen Sperr-Tag am selben und spaeteren Tag`() {
+        val tags = "en:foods,en:sauces,en:pasta-sauces"
+        assertNull(r("Basilico", "en:pasta-sauces", tags, emptyMap()))
+        assertEquals("pesto", r("Basilico", "en:pasta-sauces", tags, mapOf("en:pasta-sauces" to "pesto")))
+        // Regel auf dem allgemeineren Tag hinter dem Sperr-Tag: der Sperr-Tag weiter hinten sperrt
+        assertNull(r("Basilico", "en:pasta-sauces", tags, mapOf("en:foods" to "pesto")))
+        // Regel auf dem Sperr-Tag selbst gewinnt
+        assertEquals("pesto", r("Basilico", "en:pasta-sauces", tags, mapOf("en:sauces" to "pesto")))
+    }
+
+    @Test fun `gelernte Regel auf dem spezifischeren Tag gewinnt gegen die Tabelle auf dem allgemeineren`() {
+        val tags = "en:foods,en:cheeses,en:goat-cheeses-x"
+        assertEquals("cheese", r("Ziege", "en:goat-cheeses-x", tags, emptyMap()))
+        assertEquals("feta", r("Ziege", "en:goat-cheeses-x", tags, mapOf("en:goat-cheeses-x" to "feta")))
+    }
+
+    @Test fun `gelernte Regel fuer Kategorietext ohne Tags`() {
+        assertNull(r("Xyzzy", "Eigene Kategorie", null, emptyMap()))
+        assertEquals("cheese", r("Xyzzy", " Eigene Kategorie ", null, mapOf("eigene kategorie" to "cheese")))
+        // alte Produkte ohne Tags, OFF-Kategorie
+        assertEquals("rice", r("Xyzzy", "en:cheeses", null, mapOf("en:cheeses" to "rice")))
+        // ungueltige Tags (Kategorie geaendert): Regel auf dem Kategorietext
+        assertEquals("rice", r("Xyzzy", "Meine", "en:foods,en:cheeses", mapOf("meine" to "rice")))
+        // unbekannte Gruppe wird ignoriert
+        assertNull(r("Xyzzy", "Meine", null, mapOf("meine" to "gibt_es_nicht")))
+    }
+
+    @Test fun `manuelle Gruppe schlaegt die gelernte Regel`() {
+        val rules = mapOf("en:cheeses" to "rice")
+        assertEquals("pasta", effectiveIngredientGroup("pasta", "Gouda", "en:cheeses", "en:foods,en:cheeses", rules))
+        assertEquals("rice", effectiveIngredientGroup(null, "Gouda", "en:cheeses", "en:foods,en:cheeses", rules))
+        assertEquals("cheese", effectiveIngredientGroup("gibt_es_nicht", "Gouda", "en:cheeses", "en:foods,en:cheeses"))
+    }
+
     @Test fun `Tag-Tabelle ist in sich stimmig`() {
         val ids = IngredientGroups.all.map { it.id }.toSet()
         OffCategoryMapping.mappedTags.forEach { tag ->

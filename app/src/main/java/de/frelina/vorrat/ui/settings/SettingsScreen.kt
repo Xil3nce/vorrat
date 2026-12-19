@@ -136,6 +136,7 @@ fun SettingsScreen(
     val householdSettings by viewModel.householdSettings.collectAsStateWithLifecycle()
     var nameDialog by remember { mutableStateOf(false) }
     val claudeApiKey by viewModel.claudeApiKey.collectAsStateWithLifecycle()
+    val learnedRules by viewModel.learnedRules.collectAsStateWithLifecycle()
     var claudeDialog by remember { mutableStateOf(false) }
     val winterTheme by viewModel.winterTheme.collectAsStateWithLifecycle()
     val winterRequester = remember { BringIntoViewRequester() }
@@ -340,6 +341,49 @@ fun SettingsScreen(
                 RowDivider()
                 NavItem(Icons.Outlined.Category, R.string.settings_quantity_types, R.string.settings_quantity_types_summary, onOpenQuantityTypes)
             }
+
+            // ---------------- Gelernte Zuordnungen (Kategorie → Zutatengruppe)
+            SectionHeader(R.string.settings_learned_rules)
+            SettingsGroup {
+                if (learnedRules.isEmpty()) {
+                    ListItem(
+                        colors = itemColors,
+                        headlineContent = { Text(stringResource(R.string.settings_learned_rules_empty)) },
+                    )
+                } else {
+                    learnedRules.forEachIndexed { index, rule ->
+                        if (index > 0) RowDivider()
+                        val groupLabel = de.frelina.vorrat.domain.IngredientGroups.label(rule.groupId) ?: rule.groupId
+                        ListItem(
+                            colors = itemColors,
+                            headlineContent = {
+                                Text(
+                                    stringResource(
+                                        R.string.settings_learned_rule,
+                                        de.frelina.vorrat.domain.CategoryRules.displayName(rule.key),
+                                        groupLabel,
+                                    ),
+                                )
+                            },
+                            trailingContent = {
+                                IconButton(onClick = { viewModel.deleteLearnedRule(rule.key) }) {
+                                    Icon(
+                                        Icons.Outlined.DeleteOutline,
+                                        contentDescription = stringResource(R.string.settings_learned_rule_delete),
+                                        tint = VorratTheme.colors.textSecondary,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+            Text(
+                stringResource(R.string.settings_learned_rules_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = VorratTheme.colors.textSecondary,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
 
             // ---------------- Erinnerungen
             SectionHeader(R.string.settings_reminders)

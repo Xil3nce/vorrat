@@ -133,10 +133,11 @@ object DepartmentResolver {
         assignments: Map<String, String>,
         departmentIds: Set<String>,
         categoryTags: String? = null,
+        rules: Map<String, String> = emptyMap(),
     ): String {
         productId?.let { assignments[productKey(it)] }?.takeIf { it in departmentIds }?.let { return it }
         nameKey(name)?.let { assignments[it] }?.takeIf { it in departmentIds }?.let { return it }
-        val group = effectiveIngredientGroup(manualGroup, name, category, categoryTags)
+        val group = effectiveIngredientGroup(manualGroup, name, category, categoryTags, rules)
         DepartmentDefaults.forGroup(group)?.takeIf { it in departmentIds }?.let { return it }
         return DepartmentDefaults.OTHER
     }
@@ -154,10 +155,11 @@ object ShoppingBoard {
         departments: List<DepartmentEntity>,
         assignments: Map<String, String>,
         inputs: List<BoardInput<T>>,
+        rules: Map<String, String> = emptyMap(),
     ): List<BoardRow<T>> {
         val ids = departments.map { it.id }.toSet()
         val byDepartment = inputs.groupBy {
-            DepartmentResolver.resolve(it.productId, it.name, it.category, it.manualGroup, assignments, ids, it.categoryTags)
+            DepartmentResolver.resolve(it.productId, it.name, it.category, it.manualGroup, assignments, ids, it.categoryTags, rules)
         }
         val order = departments.map { it.id } + if (DepartmentDefaults.OTHER !in ids) listOf(DepartmentDefaults.OTHER) else emptyList()
         val comparator = compareBy<BoardInput<T>, String>(String.CASE_INSENSITIVE_ORDER) { it.name }.thenBy { it.key }

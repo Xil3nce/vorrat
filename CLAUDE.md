@@ -29,6 +29,10 @@ SDK-Pfad steht in `local.properties`, Firebase-Konfiguration in `app/google-serv
 - `purchases` (Einkauf, `PurchaseDraftStore`) und `shoppingAliases` (gemerkte Listennamen, `ShoppingAliasStore`) sind
   Haushaltsdaten (Room v12, nur `DATA`, nicht `BULK`/Backup); letzte Änderung gewinnt. Alias-Doc-ID = URL-kodierter
   Schlüssel. Bilder der Artikel gehen als `images/{name}` hoch (Cache-Bild wird beim Speichern in den `ImageStore` kopiert).
+- `categoryRules` (gelernte Zuordnung Kategorie → Zutatengruppe, `CategoryRuleStore`, Room v14) wie `shoppingAliases`:
+  nur `DATA`, Doc-ID = URL-kodierter Schlüssel. Reihenfolge der Gruppe: manuell > Regel > `OffCategoryMapping` > Stichwörter.
+  `products.categoryTags` = alle "en:"-Tags von OFF (nur gültig, wenn der letzte Tag = `category`);
+  Altbestand füllt `CategoryTagsBackfillWorker` einmal pro Produkt nach.
 - Pro Gerät: OFF-Cache, Erinnerungs-Einstellungen, Haushaltszuordnung (`HouseholdStore`), eigener Name im Verlauf.
 - Verlauf (`history`): `StockRepository` protokolliert über `HistoryRecorder` (Tests ohne Verlauf: `HistoryRecorder.NONE`).
   Hinweise ans andere Handy ohne Server: `SyncManager` → `HouseholdNotices`; im Hintergrund `HouseholdSyncWorker` (15 min).

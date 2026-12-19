@@ -57,6 +57,8 @@ class VorratApp : Application(), Configuration.Provider {
                 workManager.get(),
                 settingsRepository.get().currentHousehold().receiveNotices,
             )
+            // Kategorie-Tags bestehender Produkte einmalig von Open Food Facts nachladen.
+            de.frelina.vorrat.reminder.CategoryTagsBackfillWorker.schedule(workManager.get())
             // Alten Verlauf aufräumen (auf beiden Handys, doppelt löschen schadet nicht).
             runCatching { historyRepository.get().prune() }
         }

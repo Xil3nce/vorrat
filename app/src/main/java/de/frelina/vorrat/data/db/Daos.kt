@@ -532,3 +532,24 @@ interface ShoppingAliasDao {
     @Query("DELETE FROM shopping_aliases")
     suspend fun deleteAll()
 }
+
+@Dao
+interface CategoryRuleDao {
+    @Query("SELECT * FROM category_rules")
+    fun observeAll(): Flow<List<CategoryRuleEntity>>
+
+    @Query("SELECT * FROM category_rules")
+    suspend fun getAll(): List<CategoryRuleEntity>
+
+    @Upsert
+    suspend fun upsert(rule: CategoryRuleEntity)
+
+    @Query("DELETE FROM category_rules WHERE `key` = :key")
+    suspend fun deleteByKey(key: String)
+
+    @Query("SELECT `key` FROM category_rules")
+    suspend fun getIds(): List<String>
+
+    @Query("DELETE FROM category_rules")
+    suspend fun deleteAll()
+}

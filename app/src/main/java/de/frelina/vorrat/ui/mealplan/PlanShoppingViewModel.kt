@@ -17,7 +17,7 @@ import de.frelina.vorrat.data.repo.StockRepository
 import de.frelina.vorrat.domain.MealPlanShopping
 import de.frelina.vorrat.domain.PlanLine
 import de.frelina.vorrat.domain.PlannedMeal
-import de.frelina.vorrat.domain.toPantryEntry
+import de.frelina.vorrat.data.repo.CategoryRuleStore
 import de.frelina.vorrat.ui.components.UiMessage
 import de.frelina.vorrat.ui.components.UiMessages
 import de.frelina.vorrat.ui.navigation.PlanShoppingRoute
@@ -54,6 +54,7 @@ class PlanShoppingViewModel @Inject constructor(
     private val staples: StapleRepository,
     private val shopping: ShoppingRepository,
     private val messages: UiMessages,
+    categoryRules: CategoryRuleStore,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<PlanShoppingRoute>()
@@ -66,14 +67,14 @@ class PlanShoppingViewModel @Inject constructor(
     private val computed: StateFlow<List<PlanLine>?> = combine(
         plan.observeBetween(from, to),
         recipes.observeAll(),
-        stockRepository.observeItems(),
+        categoryRules.observePantry(stockRepository.observeItems()),
         staples.observeAll(),
         shopping.observe(),
-    ) { entries, allRecipes, items, stapleList, list ->
+    ) { entries, allRecipes, pantry, stapleList, list ->
         val byId = allRecipes.associateBy { it.id }
         val meals = entries.mapNotNull { e -> byId[e.recipeId]?.let { PlannedMeal(it, e.persons) } }
         val listed = list.shortages.map { it.product.name } + list.items.map { it.item.name }
-        MealPlanShopping.build(meals, items.map { it.toPantryEntry() }, stapleList.map { it.key }.toSet(), listed)
+        MealPlanShopping.build(meals, pantry, stapleList.map { it.key }.toSet(), listed)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

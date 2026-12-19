@@ -91,6 +91,17 @@ class RemoteWriter @Inject constructor(
         delete(RemoteCollection.SHOPPING_ALIASES, RemoteMapper.aliasDocId(key))
     }
 
+    /** Gelernte Regel schreiben; Dokument-ID ist der URL-kodierte Schlüssel (wie bei den Aliasen). */
+    suspend fun putCategoryRule(e: de.frelina.vorrat.data.db.CategoryRuleEntity) {
+        if (!RemoteMapper.isValidAliasKey(e.key)) return
+        set(RemoteCollection.CATEGORY_RULES, RemoteMapper.aliasDocId(e.key), RemoteMapper.toMap(e))
+    }
+
+    suspend fun deleteCategoryRule(key: String) {
+        if (!RemoteMapper.isValidAliasKey(key)) return
+        delete(RemoteCollection.CATEGORY_RULES, RemoteMapper.aliasDocId(key))
+    }
+
     /**
      * Produkt schreiben; ein neues Bild wird VOR dem Produkt hochgeladen (Firestore überträgt die Schreibvorgänge
      * eines Geräts in Reihenfolge → das andere Handy findet das Bild, sobald es das Produkt sieht).
@@ -130,7 +141,9 @@ class RemoteWriter @Inject constructor(
     private suspend fun householdOnlyOps(db: VorratDatabase): List<RemoteOp.Set> =
         db.purchaseDraftDao().getAll().map { RemoteOp.Set(RemoteCollection.PURCHASES, it.id, RemoteMapper.toMap(it)) } +
             db.shoppingAliasDao().getAll().filter { RemoteMapper.isValidAliasKey(it.key) }
-                .map { RemoteOp.Set(RemoteCollection.SHOPPING_ALIASES, RemoteMapper.aliasDocId(it.key), RemoteMapper.toMap(it)) }
+                .map { RemoteOp.Set(RemoteCollection.SHOPPING_ALIASES, RemoteMapper.aliasDocId(it.key), RemoteMapper.toMap(it)) } +
+            db.categoryRuleDao().getAll().filter { RemoteMapper.isValidAliasKey(it.key) }
+                .map { RemoteOp.Set(RemoteCollection.CATEGORY_RULES, RemoteMapper.aliasDocId(it.key), RemoteMapper.toMap(it)) }
 
     /**
      * Backup-Import: Haushaltsdaten in Firestore durch den (bereits in Room übernommenen) Stand ersetzen.

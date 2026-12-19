@@ -23,6 +23,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         StapleEntity::class,
         PurchaseDraftEntity::class,
         ShoppingAliasEntity::class,
+        CategoryRuleEntity::class,
     ],
     version = VorratDatabase.VERSION,
     exportSchema = true,
@@ -44,16 +45,17 @@ abstract class VorratDatabase : RoomDatabase() {
     abstract fun stapleDao(): StapleDao
     abstract fun purchaseDraftDao(): PurchaseDraftDao
     abstract fun shoppingAliasDao(): ShoppingAliasDao
+    abstract fun categoryRuleDao(): CategoryRuleDao
 
     companion object {
-        const val VERSION = 13
+        const val VERSION = 14
         const val NAME = "vorrat.db"
 
         /**
          * Alle Migrationen. Neue Schema-Versionen: VERSION erhöhen, Migration hier ergänzen,
          * exportiertes Schema (app/schemas) committen und einen MigrationTest schreiben.
          */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
 
         /** Startwerte für Einheiten und Menge-Arten beim ersten Anlegen der Datenbank. */
         val SEED_CALLBACK = object : Callback() {
@@ -324,5 +326,15 @@ val MIGRATION_12_13 = object : Migration(12, 13) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `products` ADD COLUMN `categoryTags` TEXT")
         db.execSQL("ALTER TABLE `lookup_cache` ADD COLUMN `categoryTags` TEXT")
+    }
+}
+
+/** v13 → v14: Gelernte Zuordnungen Kategorie → Zutatengruppe (Haushalt). */
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `category_rules` (`key` TEXT NOT NULL, `groupId` TEXT NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+        )
     }
 }

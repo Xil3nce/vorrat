@@ -10,7 +10,7 @@ import de.frelina.vorrat.domain.ExpiringGroup
 import de.frelina.vorrat.domain.IngredientMatcher
 import de.frelina.vorrat.domain.RecipeMatch
 import de.frelina.vorrat.domain.RecipeMatcher
-import de.frelina.vorrat.domain.toPantryEntry
+import de.frelina.vorrat.data.repo.CategoryRuleStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +50,7 @@ class RecipesViewModel @Inject constructor(
     recipeRepository: RecipeRepository,
     stockRepository: StockRepository,
     settingsRepository: SettingsRepository,
+    categoryRules: CategoryRuleStore,
 ) : ViewModel() {
 
     private val controls = MutableStateFlow(Controls())
@@ -61,11 +62,10 @@ class RecipesViewModel @Inject constructor(
     /** Teurer Abgleich Rezepte ↔ Vorrat: nur neu, wenn sich Daten oder "nur mit Vorrat" ändern – nicht beim Tippen. */
     private val ranked = combine(
         recipeRepository.observeAll(),
-        stockRepository.observeItems(),
+        categoryRules.observePantry(stockRepository.observeItems()),
         controls.map { it.onlyPantry }.distinctUntilChanged(),
-    ) { recipes, items, onlyPantry ->
+    ) { recipes, pantry, onlyPantry ->
         val today = LocalDate.now()
-        val pantry = items.map { it.toPantryEntry() }
         val ranked = if (onlyPantry) RecipeMatcher.rank(recipes, pantry, today) else RecipeMatcher.rankAll(recipes, pantry, today)
         Ranked(ranked.map { it to searchText(it) }, pantry, today)
     }

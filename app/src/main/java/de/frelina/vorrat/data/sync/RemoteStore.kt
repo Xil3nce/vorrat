@@ -19,6 +19,7 @@ enum class RemoteCollection(val path: String) {
     STAPLES("staples"),
     PURCHASES("purchases"),
     SHOPPING_ALIASES("shoppingAliases"),
+    CATEGORY_RULES("categoryRules"),
     ;
 
     companion object {
@@ -26,6 +27,7 @@ enum class RemoteCollection(val path: String) {
         val DATA = listOf(
             UNITS, QUANTITY_TYPES, LOCATIONS, PRODUCTS, ENTRIES, SHOPPING, RECIPES,
             DEPARTMENTS, DEPARTMENT_ASSIGNMENTS, MEAL_PLAN, STAPLES, HISTORY, PURCHASES, SHOPPING_ALIASES,
+            CATEGORY_RULES,
         )
 
         /**

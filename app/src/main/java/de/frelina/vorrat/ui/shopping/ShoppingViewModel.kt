@@ -71,6 +71,8 @@ data class ShoppingUiState(
     val units: Map<String, String> = emptyMap(),
     /** Gemerkte Zuordnungen "Artikel → Abteilung" (Schlüssel wie in DepartmentResolver). */
     val assignments: Map<String, String> = emptyMap(),
+    /** Gelernte Zuordnungen Kategorie → Zutatengruppe (für die Abteilung der Einträge). */
+    val rules: Map<String, String> = emptyMap(),
     /** Flache Liste aus Überschriften und Einträgen. */
     val rows: List<BoardRow<ShoppingPayload>> = emptyList(),
     /** Artikel im Einkauf (nach rechts gewischt, abgehakt im Einkaufsmodus oder gescannt). */
@@ -143,6 +145,7 @@ class ShoppingViewModel @Inject constructor(
     private val draftFactory: ShopDraftFactory,
     private val store: PurchaseDraftStore,
     catalogRepository: CatalogRepository,
+    categoryRules: de.frelina.vorrat.data.repo.CategoryRuleStore,
 ) : ViewModel() {
 
     private val addQuery = MutableStateFlow("")
@@ -187,12 +190,14 @@ class ShoppingViewModel @Inject constructor(
     }
 
     val state: StateFlow<ShoppingUiState> = combine(
-        combine(repository.observe(), store.drafts) { all, drafts -> withoutPurchased(all, drafts) to drafts.size },
+        combine(repository.observe(), store.drafts, categoryRules.rules) { all, drafts, rules ->
+            Triple(withoutPurchased(all, drafts), drafts.size, rules)
+        },
         departmentRepository.observeDepartments(),
         departmentRepository.observeAssignments(),
         settings.groupShoppingByDepartment,
         catalogRepository.observeUnits(),
-    ) { (list, inPurchase), stored, assignments, grouped, units ->
+    ) { (list, inPurchase, rules), stored, assignments, grouped, units ->
         val departments = stored.ifEmpty { DepartmentDefaults.entities() }
         ShoppingUiState(
             inPurchase = inPurchase,
@@ -202,7 +207,8 @@ class ShoppingViewModel @Inject constructor(
             departments = departments,
             units = units.associate { it.id to it.symbol },
             assignments = assignments,
-            rows = if (grouped) ShoppingBoard.build(departments, assignments, shoppingInputs(list)) else emptyList(),
+            rows = if (grouped) ShoppingBoard.build(departments, assignments, shoppingInputs(list), rules) else emptyList(),
+            rules = rules,
         )
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShoppingUiState())

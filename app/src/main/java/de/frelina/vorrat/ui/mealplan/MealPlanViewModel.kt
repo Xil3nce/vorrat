@@ -17,7 +17,7 @@ import de.frelina.vorrat.domain.MealPlanShopping
 import de.frelina.vorrat.domain.PlanWeek
 import de.frelina.vorrat.domain.Recipe
 import de.frelina.vorrat.domain.RecipeMatcher
-import de.frelina.vorrat.domain.toPantryEntry
+import de.frelina.vorrat.data.repo.CategoryRuleStore
 import de.frelina.vorrat.ui.components.UiMessage
 import de.frelina.vorrat.ui.components.UiMessages
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -59,6 +59,7 @@ class MealPlanViewModel @Inject constructor(
     stockRepository: StockRepository,
     private val staples: StapleRepository,
     private val messages: UiMessages,
+    categoryRules: CategoryRuleStore,
 ) : ViewModel() {
 
     private val weekStart = MutableStateFlow(PlanWeek.monday(LocalDate.now()))
@@ -67,13 +68,12 @@ class MealPlanViewModel @Inject constructor(
         weekStart,
         weekStart.flatMapLatest { start -> plan.observeBetween(start, start.plusDays(6)) },
         recipeRepository.observeAll(),
-        stockRepository.observeItems(),
+        categoryRules.observePantry(stockRepository.observeItems()),
         staples.observeAll(),
-    ) { start, entries, recipes, items, stapleList ->
+    ) { start, entries, recipes, pantry, stapleList ->
         val today = LocalDate.now()
         val byId = recipes.associateBy { it.id }
         val byDay = entries.groupBy { it.date }
-        val pantry = items.map { it.toPantryEntry() }
         val byGroup = RecipeMatcher.pantryByGroup(pantry)
         val stapleKeys = stapleList.map { it.key }.toSet()
         val missingCache = mutableMapOf<String, List<String>>()

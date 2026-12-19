@@ -7,6 +7,7 @@ import de.frelina.vorrat.R
 import de.frelina.vorrat.data.purchase.PurchaseDraftStore
 import de.frelina.vorrat.data.purchase.PurchaseLogic
 import de.frelina.vorrat.data.repo.CatalogRepository
+import de.frelina.vorrat.data.repo.CategoryRuleStore
 import de.frelina.vorrat.data.repo.DepartmentRepository
 import de.frelina.vorrat.data.repo.ShoppingRepository
 import de.frelina.vorrat.domain.BoardRow
@@ -48,6 +49,7 @@ class ShopModeViewModel @Inject constructor(
     private val draftFactory: ShopDraftFactory,
     catalogRepository: CatalogRepository,
     private val messages: UiMessages,
+    categoryRules: CategoryRuleStore,
 ) : ViewModel() {
 
     val state: StateFlow<ShopModeUiState> = combine(
@@ -55,10 +57,10 @@ class ShopModeViewModel @Inject constructor(
         departmentRepository.observeDepartments(),
         departmentRepository.observeAssignments(),
         catalogRepository.observeUnits(),
-        store.drafts,
-    ) { list, stored, assignments, units, drafts ->
+        store.drafts.combine(categoryRules.rules) { drafts, rules -> drafts to rules },
+    ) { list, stored, assignments, units, (drafts, rules) ->
         val departments = stored.ifEmpty { DepartmentDefaults.entities() }
-        val rows = ShoppingBoard.build(departments, assignments, shoppingInputs(list))
+        val rows = ShoppingBoard.build(departments, assignments, shoppingInputs(list), rules)
         val split = ShopMode.split(rows) { row ->
             PurchaseLogic.forShoppingEntry(drafts, row.key, row.payload?.productId).isNotEmpty()
         }

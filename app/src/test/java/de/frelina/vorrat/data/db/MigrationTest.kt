@@ -438,6 +438,23 @@ class MigrationTest {
         }
     }
 
+    @Test fun `Migration 13 nach 14 legt gelernte Zuordnungen an`() {
+        createAt(13) {}
+        val db = Room.databaseBuilder(context, VorratDatabase::class.java, DB)
+            .addMigrations(*VorratDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            runBlocking {
+                assertTrue(db.categoryRuleDao().getAll().isEmpty())
+                db.categoryRuleDao().upsert(de.frelina.vorrat.data.db.CategoryRuleEntity("en:cheeses", "cheese", 3))
+                assertEquals("cheese", db.categoryRuleDao().getAll().single().groupId)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val DB ="migration-test.db"
 

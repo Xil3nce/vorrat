@@ -322,6 +322,7 @@ fun ShoppingScreen(
                 state.assignments,
                 departmentIds,
                 entry.product?.categoryTags,
+                state.rules,
             ),
             search = addSearch,
             onQueryChange = viewModel::setAddQuery,

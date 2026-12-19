@@ -338,3 +338,14 @@ data class ShoppingAliasEntity(
     val productId: String,
     val updatedAt: Long,
 )
+
+/**
+ * Gelernte Zuordnung Kategorie → Zutatengruppe des Haushalts (Schlüssel siehe CategoryRules.key, Gruppe aus
+ * IngredientGroups). Letzte Änderung gewinnt. Seit Schema 14.
+ */
+@Entity(tableName = "category_rules")
+data class CategoryRuleEntity(
+    @PrimaryKey val key: String,
+    val groupId: String,
+    val updatedAt: Long,
+)

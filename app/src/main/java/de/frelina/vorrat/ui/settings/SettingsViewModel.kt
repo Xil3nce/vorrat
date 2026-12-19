@@ -38,7 +38,15 @@ class SettingsViewModel @Inject constructor(
     private val messages: UiMessages,
     householdRepository: HouseholdRepository,
     private val workManager: androidx.work.WorkManager,
+    private val categoryRules: de.frelina.vorrat.data.repo.CategoryRuleStore,
 ) : ViewModel() {
+
+    /** Gelernte Zuordnungen Kategorie → Zutatengruppe (Haushalt). */
+    val learnedRules: StateFlow<List<de.frelina.vorrat.data.db.CategoryRuleEntity>> =
+        categoryRules.entries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun deleteLearnedRule(key: String) = viewModelScope.launch { categoryRules.delete(key) }
+
 
     val household: StateFlow<Household?> =
         householdRepository.household.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
