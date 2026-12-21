@@ -402,7 +402,7 @@
     <string name="field_name">Name</string>
     <string name="field_brand">Marke</string>
     <string name="field_category">Kategorie</string>
-    <string name="field_category_help">Wird für Alternativvorschläge genutzt. Bereits verwendete Kategorien werden vorgeschlagen.</string>
+    <string name="field_category_help">Wird für Alternativ- und Rezeptvorschläge genutzt. Bereits verwendete Kategorien werden vorgeschlagen.</string>
     <string name="field_package_size">Packungsgröße</string>
     <string name="field_unit">Einheit</string>
     <string name="field_unit_none">Keine</string>
@@ -536,8 +536,7 @@ Neue Anzahl: %1$d + %2$d = %3$d</string>
     <string name="settings_learned_rules">Gelernte Zuordnungen</string>
     <string name="settings_learned_rule">%1$s → %2$s</string>
     <string name="settings_learned_rule_delete">Zuordnung löschen</string>
-    <string name="settings_learned_rules_empty">Noch nichts gelernt</string>
-    <string name="settings_learned_rules_hint">Wählst du bei einem Produkt von Hand eine Zutatengruppe, gilt sie künftig für alle Produkte derselben Kategorie – auch auf dem anderen Handy.</string>
+    <string name="settings_learned_rules_hint">Diese Zuordnungen stammen aus früheren Versionen, in denen die Zutat von Hand gewählt wurde. Sie gelten weiter für alle Produkte derselben Kategorie – auch auf dem anderen Handy. Löschst du eine, wird die Zutat wieder automatisch aus Kategorie und Name erkannt.</string>
     <string name="settings_reminders">Erinnerungen</string>
     <string name="settings_reminders_enabled">Tägliche Erinnerung an ablaufende Produkte</string>
     <string name="settings_reminders_time">Uhrzeit</string>
@@ -839,10 +838,6 @@ Mehrere Seiten kannst du in der Galerie zusammen auswählen. Ohne Internet wird 
     <string name="recipe_remove_ingredient">Zutat entfernen</string>
     <string name="recipe_field_steps">Zubereitung</string>
     <string name="recipe_field_steps_hint">Eine Zeile pro Schritt</string>
-    <string name="field_ingredient_group">Zutat für Rezepte (optional)</string>
-    <string name="field_ingredient_group_help">Damit passt das Produkt zu Rezeptvorschlägen</string>
-    <string name="ingredient_group_auto_detected">Automatisch (erkannt: %1$s)</string>
-    <string name="ingredient_group_auto_none">Automatisch (nicht erkannt)</string>
     <!-- Einkaufsliste nach Abteilungen -->
     <string name="shopping_menu_more">Weitere Optionen</string>
     <string name="shopping_group_by_department">Nach Abteilungen gruppieren</string>

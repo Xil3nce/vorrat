@@ -343,14 +343,11 @@ fun SettingsScreen(
             }
 
             // ---------------- Gelernte Zuordnungen (Kategorie → Zutatengruppe)
-            SectionHeader(R.string.settings_learned_rules)
-            SettingsGroup {
-                if (learnedRules.isEmpty()) {
-                    ListItem(
-                        colors = itemColors,
-                        headlineContent = { Text(stringResource(R.string.settings_learned_rules_empty)) },
-                    )
-                } else {
+            // Neue Regeln entstehen nicht mehr (kein manuelles Feld im Formular); bestehende wirken weiter und
+            // lassen sich hier nur noch ansehen und löschen. Ohne Regeln bleibt der Abschnitt ausgeblendet.
+            if (learnedRules.isNotEmpty()) {
+                SectionHeader(R.string.settings_learned_rules)
+                SettingsGroup {
                     learnedRules.forEachIndexed { index, rule ->
                         if (index > 0) RowDivider()
                         val groupLabel = de.frelina.vorrat.domain.IngredientGroups.label(rule.groupId) ?: rule.groupId
@@ -377,13 +374,13 @@ fun SettingsScreen(
                         )
                     }
                 }
+                Text(
+                    stringResource(R.string.settings_learned_rules_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = VorratTheme.colors.textSecondary,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                )
             }
-            Text(
-                stringResource(R.string.settings_learned_rules_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = VorratTheme.colors.textSecondary,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-            )
 
             // ---------------- Erinnerungen
             SectionHeader(R.string.settings_reminders)
