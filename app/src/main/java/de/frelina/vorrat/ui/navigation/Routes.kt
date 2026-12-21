@@ -12,6 +12,20 @@ import kotlinx.serialization.Serializable
 @Serializable data object LocationsRoute
 @Serializable data object SettingsRoute
 
+/**
+ * Ort-Ansicht aus der Ort-Liste: Raster aus Ebenen und Fächern; Ort ohne Raster und "Ohne Ort"
+ * ([de.frelina.vorrat.domain.StockQueries.NO_LOCATION]) zeigen direkt die Liste.
+ */
+@Serializable data class LocationRoute(val locationId: String)
+
+/** Einträge auf einem Platz des Orts (level/shelf null = Ort hat diese Unterteilung nicht); unplaced = "Ohne Platz". */
+@Serializable data class LocationSlotRoute(
+    val locationId: String,
+    val level: Int? = null,
+    val shelf: Int? = null,
+    val unplaced: Boolean = false,
+)
+
 // Unterseiten
 @Serializable data class EntryDetailRoute(val entryId: String)
 @Serializable data object HistoryRoute

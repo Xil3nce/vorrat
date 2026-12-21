@@ -130,8 +130,8 @@ class LocationsViewModel @Inject constructor(
 
 /**
  * Übersicht der Orte (Hauptbereich "Übersicht"; über die Einstellungen auch als Unterseite mit [onBack]):
- * Verteilung des Bestands, je Ort Anzahl Einträge und Ebenen/Fächer. Antippen öffnet den Bestand gefiltert
- * nach diesem Ort ([onOpenLocation]; [StockQueries.NO_LOCATION] für "Ohne Ort").
+ * Verteilung des Bestands, je Ort Anzahl Einträge und Ebenen/Fächer. Antippen öffnet die Ort-Ansicht mit dem
+ * Raster aus Ebenen und Fächern ([onOpenLocation]; [StockQueries.NO_LOCATION] für "Ohne Ort").
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

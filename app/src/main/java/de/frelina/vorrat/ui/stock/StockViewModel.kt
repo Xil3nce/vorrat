@@ -144,15 +144,18 @@ class StockViewModel @Inject constructor(
     }
 
     /** Wischen nach links: Eintrag löschen, mit Rückgängig. */
-    fun delete(entryId: String) = viewModelScope.launch {
-        val removed = stockRepository.deleteEntry(entryId) ?: return@launch
-        messages.show(
-            UiMessage(
-                text = R.string.entry_deleted,
-                actionLabel = R.string.action_undo,
-                onAction = { stockRepository.restoreEntry(removed) },
-            ),
-        )
-    }
+    fun delete(entryId: String) = viewModelScope.launch { stockRepository.deleteWithUndo(entryId, messages) }
 
+}
+
+/** Eintrag löschen (Papierkorb) und "Gelöscht – Rückgängig" anzeigen; auch für die Ort-Ansicht. */
+internal suspend fun StockRepository.deleteWithUndo(entryId: String, messages: UiMessages) {
+    val removed = deleteEntry(entryId) ?: return
+    messages.show(
+        UiMessage(
+            text = R.string.entry_deleted,
+            actionLabel = R.string.action_undo,
+            onAction = { restoreEntry(removed) },
+        ),
+    )
 }

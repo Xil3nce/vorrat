@@ -570,7 +570,7 @@ private fun SlotFilterChip(
  * Bedienungshilfen-Aktionen.
  */
 @Composable
-private fun SwipeableStockItem(
+internal fun SwipeableStockItem(
     onDelete: () -> Unit,
     onDuplicate: () -> Unit,
     modifier: Modifier = Modifier,

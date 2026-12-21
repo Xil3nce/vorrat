@@ -253,7 +253,7 @@ fun VorratRoot(
                     )
                 }
                 composable<OverviewRoute> {
-                    LocationsScreen(onBack = null, onOpenLocation = { navController.openStockAt(it) })
+                    LocationsScreen(onBack = null, onOpenLocation = { navController.navigate(LocationRoute(it)) })
                 }
                 composable<ScanRoute> {
                     ScanScreen(
@@ -290,7 +290,22 @@ fun VorratRoot(
                     )
                 }
                 composable<LocationsRoute> {
-                    LocationsScreen(onBack = { navController.popBackStack() }, onOpenLocation = { navController.openStockAt(it) })
+                    LocationsScreen(onBack = { navController.popBackStack() }, onOpenLocation = { navController.navigate(LocationRoute(it)) })
+                }
+                composable<LocationRoute> {
+                    de.frelina.vorrat.ui.locations.LocationScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenSlot = { navController.navigate(it) },
+                        onOpenEntry = { navController.navigate(EntryDetailRoute(it)) },
+                        onDuplicateEntry = { navController.navigate(DuplicateEntryRoute(it)) },
+                    )
+                }
+                composable<LocationSlotRoute> {
+                    de.frelina.vorrat.ui.locations.LocationSlotScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenEntry = { navController.navigate(EntryDetailRoute(it)) },
+                        onDuplicateEntry = { navController.navigate(DuplicateEntryRoute(it)) },
+                    )
                 }
                 composable<SettingsRoute> {
                     SettingsScreen(
@@ -453,14 +468,6 @@ private fun FloatingNavBar(isSelected: (TopLevel) -> Boolean, onSelect: (TopLeve
                 }
             }
         }
-    }
-}
-
-/** Bestand nach einem Ort gefiltert öffnen (neuer Bestand-Eintrag, damit der Filter aus der Route greift). */
-private fun NavHostController.openStockAt(locationId: String) {
-    navigate(StockRoute(locationId = locationId)) {
-        popUpTo(graph.findStartDestination().id) { inclusive = true }
-        launchSingleTop = true
     }
 }
 
