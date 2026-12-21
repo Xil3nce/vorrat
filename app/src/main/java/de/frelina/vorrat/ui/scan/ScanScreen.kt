@@ -46,7 +46,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -352,9 +354,10 @@ fun ScanScreen(
     }
 
     (state as? ScanUiState.PurchaseLink)?.let { link ->
-        PurchaseLinkDialog(
+        PurchaseLinkSheet(
             productName = link.outcome.displayName ?: stringResource(R.string.scan_unknown_product, link.outcome.barcode),
-            candidates = link.candidates.map { it.id to it.name },
+            productImage = link.outcome.localProduct?.imagePath ?: link.outcome.remote?.imagePath,
+            candidates = link.candidates,
             onChoose = viewModel::chooseLink,
             onDismiss = viewModel::cancelPurchase,
         )
@@ -855,32 +858,86 @@ private fun ExistingEntryDialog(
 }
 
 /**
- * "+ Bestand": Der gescannte Artikel passt zu keinem abgehakten Eintrag, aber es gibt nur mit Namen abgehakte
- * ("Milch") – fragen, ob er einen davon ergänzt, statt einen zweiten Artikel (und später ein doppeltes Produkt) anzulegen.
+ * "+ Bestand": Gehört der Scan zu einem Artikel, der nur mit Namen auf der Scan-Liste steht? Bottom-Sheet im
+ * Glas-Stil: oben das gescannte Produkt, darunter je offenem Eintrag eine antippbare Karte und unten der Knopf
+ * für einen eigenen Artikel ([onChoose] mit null). Wischen oder außen tippen bricht ab ([onDismiss]).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PurchaseLinkDialog(
+private fun PurchaseLinkSheet(
     productName: String,
-    candidates: List<Pair<String, String>>,
+    productImage: String?,
+    candidates: List<de.frelina.vorrat.data.purchase.PurchaseDraft>,
     onChoose: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.purchase_link_title, productName)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.purchase_link_text), style = MaterialTheme.typography.bodyMedium)
-                Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
-                    candidates.forEach { (id, name) ->
-                        OutlinedButton(onClick = { onChoose(id) }, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                            Text(stringResource(R.string.purchase_link_option, name), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
+                ProductImage(productImage, size = 56.dp, name = productName)
+                Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                    Text(
+                        stringResource(R.string.purchase_link_scanned),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = VorratTheme.colors.textSecondary,
+                    )
+                    Text(
+                        productName,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Text(
+                stringResource(R.string.purchase_link_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 8.dp, top = 12.dp).semantics { heading() },
+            )
+            Text(
+                stringResource(R.string.purchase_link_text),
+                style = MaterialTheme.typography.bodyMedium,
+                color = VorratTheme.colors.textSecondary,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            candidates.forEach { draft ->
+                GlassCard(onClick = { onChoose(draft.id) }, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ProductImage(draft.imagePath, size = 44.dp, name = draft.name)
+                        Text(
+                            draft.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                        )
+                        de.frelina.vorrat.ui.components.AmountBadge(
+                            stringResource(R.string.shopping_quantity, draft.quantity.toIntOrNull() ?: 1),
+                        )
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { onChoose(null) }) { Text(stringResource(R.string.purchase_link_new)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
+            Button(
+                onClick = { onChoose(null) },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.purchase_link_new))
+            }
+        }
+    }
 }

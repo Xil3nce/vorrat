@@ -25,7 +25,7 @@ import java.io.File
 import java.math.BigDecimal
 import java.util.UUID
 
-/** Einkaufsmodus: Einkaufsliste abhaken → Artikel im Einkauf → gesammelt in den Bestand. */
+/** Einkaufsmodus und Wischen: Einkaufsliste → Artikel auf der Scan-Liste (Einkauf) → gesammelt in den Bestand. */
 @RunWith(RobolectricTestRunner::class)
 class ShopModeDataTest : DbTestBase() {
 
@@ -201,6 +201,30 @@ class ShopModeDataTest : DbTestBase() {
         assertEquals(listOf("Nutella"), visible.items.map { it.item.name })
         // Noch nicht übernommen: der Eintrag steht weiter in der Datenbank.
         assertEquals(2, db.shoppingDao().getAll().size)
+    }
+
+    @Test
+    fun swipeLeftDeletes_swipeRightPutsManualEntryOnScanList_forLinkingAtScan() = runBlocking {
+        val type = stck()
+        val bread = shopping.addText("Brot")!!
+        val milk = shopping.addText("Milch")!!
+
+        // Nach links: gelöscht, nicht auf der Scan-Liste, mit Rückgängig wiederherstellbar.
+        val removed = shopping.remove(bread.id)!!
+        assertEquals(listOf("Milch"), shopping.observe().first().items.map { it.item.name })
+        assertTrue(store.all().isEmpty())
+        shopping.restore(removed)
+        assertEquals(2, db.shoppingDao().getAll().size)
+        shopping.remove(bread.id)
+
+        // Nach rechts: auf der Scan-Liste, verschwindet von der Einkaufsliste und lässt sich beim Scan zuordnen.
+        store.addChecked(ShopMode.draft(ShopMode.itemKey(milk.id), null, milk.name, 1, null, null, noPlace, type))
+        assertTrue(de.frelina.vorrat.ui.shopping.withoutPurchased(shopping.observe().first(), store.all()).isEmpty)
+        val scan = PurchaseDraft(barcode = "4000000000001", name = "H-Milch", fromOff = true, quantityTypeId = type)
+        val candidate = PurchaseLogic.linkCandidates(store.all(), scan).single()
+        assertEquals("Milch", candidate.name)
+        assertEquals(candidate.id, store.addScanned(scan, linkTo = candidate.id).id)
+        assertEquals(1, store.all().size)
     }
 
     @Test

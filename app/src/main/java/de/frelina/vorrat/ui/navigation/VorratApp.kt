@@ -278,7 +278,6 @@ fun VorratRoot(
                 }
                 composable<ShoppingRoute> {
                     ShoppingScreen(
-                        onOpenPurchase = { navController.navigate(PurchaseRoute) },
                         onOpenDepartments = { navController.navigate(DepartmentsRoute) },
                         onOpenMealPlan = { navController.navigate(MealPlanRoute) },
                         onOpenShopMode = { navController.navigate(ShopModeRoute) },

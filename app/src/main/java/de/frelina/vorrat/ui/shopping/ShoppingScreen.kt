@@ -72,7 +72,6 @@ import androidx.compose.material.icons.automirrored.outlined.TrendingDown
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddShoppingCart
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Storefront
@@ -154,15 +153,13 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  * Einkaufsliste: oben Eingabe, darunter die Einträge – standardmäßig nach Abteilungen gruppiert (Reihenfolge wie
  * im Laden, im Haushalt gespeichert), sonst "Nachkaufen" (unter Mindestbestand, automatisch) und die manuell
  * hinzugefügten Einträge. Karten im Stil der Bestandsliste mit Produktbild. Antippen öffnet das Bearbeiten
- * (Bottom-Sheet mit allen Angaben des Eintrags), nach rechts wischen ("Gekauft") legt den Artikel in den Einkauf
- * (dort ergänzen und gesammelt in den Bestand übernehmen), nach links wischen hakt ab. Gruppiert lassen
+ * (Bottom-Sheet mit allen Angaben des Eintrags), nach rechts wischen ("Zur Scan-Liste") legt den Artikel auf die
+ * Scan-Liste (dort ergänzen und gesammelt in den Bestand übernehmen), nach links wischen löscht ihn von der Liste. Gruppiert lassen
  * sich Einträge per langem Drücken in eine andere Abteilung ziehen und Abteilungen am Griff verschieben.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShoppingScreen(
-    /** Einkauf öffnen: gekaufte Artikel prüfen und in den Bestand übernehmen. */
-    onOpenPurchase: () -> Unit,
     onOpenDepartments: () -> Unit,
     onOpenMealPlan: () -> Unit,
     onOpenShopMode: () -> Unit,
@@ -207,31 +204,10 @@ fun ShoppingScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            if (state.inPurchase > 0) {
-                de.frelina.vorrat.ui.components.GlassBanner(
-                    icon = Icons.Outlined.ShoppingBag,
-                    text = pluralStringResource(R.plurals.shopping_in_purchase, state.inPurchase, state.inPurchase),
-                    actionLabel = stringResource(R.string.shopping_open_purchase),
-                    onAction = onOpenPurchase,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    color = VorratTheme.colors.info,
-                )
-            }
             if (!state.loading && !state.list.isEmpty) ShoppingSummary(state.list)
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
-                }
-                state.list.isEmpty && state.inPurchase > 0 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    de.frelina.vorrat.ui.components.EmptyState(
-                        icon = Icons.Outlined.ShoppingBag,
-                        title = stringResource(R.string.shopping_all_in_purchase_title),
-                        text = stringResource(R.string.shopping_all_in_purchase),
-                        primaryAction = de.frelina.vorrat.ui.components.EmptyStateAction(
-                            stringResource(R.string.shopping_open_purchase),
-                            onOpenPurchase,
-                        ),
-                    )
                 }
                 state.list.isEmpty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     de.frelina.vorrat.ui.components.EmptyState(
@@ -247,7 +223,7 @@ fun ShoppingScreen(
                 state.grouped -> GroupedList(
                     state = state,
                     onBought = viewModel::toPurchase,
-                    onCheck = viewModel::check,
+                    onDelete = viewModel::delete,
                     onEdit = { editTarget = it },
                     onMoveToDepartment = viewModel::moveToDepartment,
                     onSaveDepartmentOrder = viewModel::saveDepartmentOrder,
@@ -275,7 +251,7 @@ fun ShoppingScreen(
                         items(state.list.items, key = { "i-" + it.item.id }) { e ->
                             ItemRow(
                                 entry = e,
-                                onCheck = { viewModel.check(e.item.id) },
+                                onDelete = { viewModel.delete(e.item.id) },
                                 onEdit = { editTarget = e },
                                 onBought = { viewModel.toPurchase(de.frelina.vorrat.domain.ShopMode.itemKey(e.item.id), ShoppingPayload.Item(e)) },
                                 modifier = Modifier.animateItem(),
@@ -446,7 +422,7 @@ private fun ChangeDepartmentDialog(
 private fun GroupedList(
     state: ShoppingUiState,
     onBought: (key: String, payload: ShoppingPayload) -> Unit,
-    onCheck: (String) -> Unit,
+    onDelete: (String) -> Unit,
     onEdit: (ShoppingEntry) -> Unit,
     onMoveToDepartment: (ShoppingPayload, String) -> Unit,
     onSaveDepartmentOrder: (List<String>) -> Unit,
@@ -550,7 +526,7 @@ private fun GroupedList(
                         )
                         is ShoppingPayload.Item -> ItemRow(
                             entry = payload.entry,
-                            onCheck = { onCheck(payload.entry.item.id) },
+                            onDelete = { onDelete(payload.entry.item.id) },
                             onEdit = { onEdit(payload.entry) },
                             onBought = { onBought(row.key, payload) },
                             modifier = dragModifier,
@@ -702,7 +678,7 @@ private fun ShortageRow(
 ) {
     val minStockLabel = stringResource(R.string.shopping_change_min_stock)
     SwipeableShoppingItem(
-        onCheck = null,
+        onDelete = null,
         onBought = onBought,
         onChangeDepartment = onChangeDepartment,
         modifier = modifier,
@@ -744,14 +720,14 @@ private fun ShortageRow(
 @Composable
 private fun ItemRow(
     entry: ShoppingEntry,
-    onCheck: () -> Unit,
+    onDelete: () -> Unit,
     onEdit: () -> Unit,
     onBought: () -> Unit,
     modifier: Modifier = Modifier,
     onChangeDepartment: (() -> Unit)? = null,
 ) {
     SwipeableShoppingItem(
-        onCheck = onCheck,
+        onDelete = onDelete,
         onBought = onBought,
         onChangeDepartment = onChangeDepartment,
         modifier = modifier,
@@ -785,21 +761,22 @@ private fun ItemRow(
 }
 
 /**
- * Wischgesten wie in der Bestandsliste: nach links abhaken (mit Rückgängig; nur ohne [onCheck] gesperrt), nach
- * rechts "Gekauft" (legt den Artikel in den Einkauf). Für Screenreader als Bedienungshilfen-Aktionen.
+ * Wischgesten wie in der Bestandsliste: nach links "Löschen" (nimmt den Eintrag von der Liste, mit Rückgängig;
+ * nur ohne [onDelete] gesperrt), nach rechts "Zur Scan-Liste" (legt den Artikel auf die Scan-Liste, wo er beim
+ * Scannen ergänzt und in den Bestand übernommen wird). Für Screenreader als Bedienungshilfen-Aktionen.
  */
 @Composable
 private fun SwipeableShoppingItem(
-    onCheck: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
     onBought: () -> Unit,
     onChangeDepartment: (() -> Unit)?,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    // Erst ab 40 % der Breite auslösen, damit kurze Wischer beim Scrollen nichts abhaken.
+    // Erst ab 40 % der Breite auslösen, damit kurze Wischer beim Scrollen nichts löschen.
     val swipeState = de.frelina.vorrat.ui.components.rememberListSwipeState()
     val scope = rememberCoroutineScope()
-    val checkLabel = stringResource(R.string.shopping_swipe_check)
+    val deleteLabel = stringResource(R.string.shopping_swipe_check)
     val boughtLabel = stringResource(R.string.shopping_bought)
     val changeLabel = stringResource(R.string.shopping_change_department)
     SwipeToDismissBox(
@@ -808,16 +785,16 @@ private fun SwipeableShoppingItem(
             .clip(MaterialTheme.shapes.medium)
             .semantics {
                 customActions = listOfNotNull(
-                    onCheck?.let { check -> CustomAccessibilityAction(checkLabel) { check(); true } },
+                    onDelete?.let { delete -> CustomAccessibilityAction(deleteLabel) { delete(); true } },
                     CustomAccessibilityAction(boughtLabel) { onBought(); true },
                     onChangeDepartment?.let { change -> CustomAccessibilityAction(changeLabel) { change(); true } },
                 )
             },
-        enableDismissFromEndToStart = onCheck != null,
-        backgroundContent = { SwipeBackground(swipeState.dismissDirection, checkLabel, boughtLabel) },
+        enableDismissFromEndToStart = onDelete != null,
+        backgroundContent = { SwipeBackground(swipeState.dismissDirection, deleteLabel, boughtLabel) },
         onDismiss = { direction ->
             when (direction) {
-                SwipeToDismissBoxValue.EndToStart -> onCheck?.invoke()
+                SwipeToDismissBoxValue.EndToStart -> onDelete?.invoke()
                 SwipeToDismissBoxValue.StartToEnd -> {
                     onBought()
                     // Die Zeile verschwindet aus der Liste; springt zurück, falls sie doch bleibt.
@@ -830,10 +807,11 @@ private fun SwipeableShoppingItem(
 }
 
 @Composable
-private fun SwipeBackground(direction: SwipeToDismissBoxValue, checkLabel: String, boughtLabel: String) {
+private fun SwipeBackground(direction: SwipeToDismissBoxValue, deleteLabel: String, boughtLabel: String) {
     val colors = MaterialTheme.colorScheme
     val (container, content) = when (direction) {
-        SwipeToDismissBoxValue.EndToStart -> colors.primaryContainer to colors.onPrimaryContainer
+        // Wie das Löschen im Einkauf (PurchaseScreen).
+        SwipeToDismissBoxValue.EndToStart -> colors.errorContainer to colors.onErrorContainer
         // Getöntes Glas statt weißer Fläche.
         SwipeToDismissBoxValue.StartToEnd -> VorratTheme.colors.info.copy(alpha = 0.22f) to VorratTheme.colors.info
         SwipeToDismissBoxValue.Settled -> Color.Transparent to colors.onSurface
@@ -850,9 +828,9 @@ private fun SwipeBackground(direction: SwipeToDismissBoxValue, checkLabel: Strin
                 Text(boughtLabel, color = content, style = MaterialTheme.typography.titleSmall)
             }
             SwipeToDismissBoxValue.EndToStart -> {
-                Text(checkLabel, color = content, style = MaterialTheme.typography.titleSmall)
+                Text(deleteLabel, color = content, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.width(12.dp))
-                Icon(Icons.Outlined.Check, contentDescription = null, tint = content)
+                Icon(Icons.Outlined.Delete, contentDescription = null, tint = content)
             }
             SwipeToDismissBoxValue.Settled -> Unit
         }

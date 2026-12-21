@@ -40,11 +40,11 @@
     <string name="shopping_section_shortage">Nachkaufen (unter Mindestbestand)</string>
     <string name="shopping_section_items">Auf der Liste</string>
     <string name="shopping_shortage_detail" tools:ignore="PluralsCandidate">Vorrat %1$d von %2$d – es fehlen %3$d</string>
-    <string name="shopping_bought">Gekauft</string>
-    <string name="shopping_bought_to_stock">Gekauft – in den Einkauf legen</string>
+    <string name="shopping_bought">Zur Scan-Liste</string>
+    <string name="shopping_bought_to_stock">Zur Scan-Liste</string>
     <string name="shopping_quantity">%1$d×</string>
     <string name="shopping_free_text">Freitext – noch kein Produkt</string>
-    <string name="shopping_swipe_check">Abhaken</string>
+    <string name="shopping_swipe_check">Löschen</string>
     <string name="shopping_missing">fehlt %1$d</string>
     <string name="shopping_missing_package">fehlt %1$d× %2$s</string>
     <string name="shopping_quantity_package">%1$d× %2$s</string>
@@ -79,15 +79,8 @@
         <item quantity="one">%d selbst hinzugefügt</item>
         <item quantity="other">%d selbst hinzugefügt</item>
     </plurals>
-    <string name="shopping_checked">„%1$s“ abgehakt</string>
-    <string name="shopping_moved_to_purchase">„%1$s“ liegt im Einkauf</string>
-    <plurals name="shopping_in_purchase">
-        <item quantity="one">%d Artikel im Einkauf – ergänzen und in den Bestand übernehmen</item>
-        <item quantity="other">%d Artikel im Einkauf – ergänzen und in den Bestand übernehmen</item>
-    </plurals>
-    <string name="shopping_open_purchase">Öffnen</string>
-    <string name="shopping_all_in_purchase_title">Alles im Einkauf</string>
-    <string name="shopping_all_in_purchase">Alle Artikel liegen im Einkauf. Dort Barcodes scannen, Details ergänzen und alles mit einem Tipp in den Bestand übernehmen.</string>
+    <string name="shopping_checked">„%1$s“ gelöscht</string>
+    <string name="shopping_moved_to_purchase">„%1$s“ ist auf der Scan-Liste</string>
     <string name="shopping_removed_after_purchase">Gespeichert – von der Einkaufsliste genommen</string>
     <string name="shopping_add_product">Auf die Einkaufsliste</string>
     <string name="shopping_add_short">Einkaufsliste</string>
@@ -332,10 +325,10 @@
     <string name="purchase_commit_count">In Bestand übernehmen (%1$d)</string>
     <string name="purchase_item_incomplete">Angaben fehlen – antippen zum Ergänzen</string>
     <string name="purchase_removed">Artikel aus dem Einkauf entfernt</string>
-    <string name="purchase_link_title">Gehört „%1$s“ zu einem abgehakten Artikel?</string>
-    <string name="purchase_link_text">Diese Artikel wurden nur mit Namen abgehakt. Wähle den passenden, damit er die Produktdaten bekommt und kein doppeltes Produkt entsteht.</string>
-    <string name="purchase_link_option">Zu „%1$s“</string>
-    <string name="purchase_link_new">Eigener Artikel</string>
+    <string name="purchase_link_scanned">Gescannt</string>
+    <string name="purchase_link_title">Gehört es zu einem dieser Artikel?</string>
+    <string name="purchase_link_text">Diese Artikel stehen nur mit Namen auf der Scan-Liste. Wähle den passenden, damit er die Produktdaten bekommt und kein doppeltes Produkt entsteht.</string>
+    <string name="purchase_link_new">Als eigenen Artikel hinzufügen</string>
     <string name="form_scan_barcode">Barcode scannen – Produktdaten übernehmen</string>
     <string name="form_scan_barcode_title">Barcode scannen</string>
     <string name="purchase_expiry_for">Ablaufdatum für %1$s</string>

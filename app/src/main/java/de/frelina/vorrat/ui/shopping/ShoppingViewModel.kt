@@ -75,8 +75,6 @@ data class ShoppingUiState(
     val rules: Map<String, String> = emptyMap(),
     /** Flache Liste aus Überschriften und Einträgen. */
     val rows: List<BoardRow<ShoppingPayload>> = emptyList(),
-    /** Artikel im Einkauf (nach rechts gewischt, abgehakt im Einkaufsmodus oder gescannt). */
-    val inPurchase: Int = 0,
 )
 
 /** Einkaufsliste ohne die Einträge, die schon im Einkauf liegen (erscheinen nach dem Übernehmen nicht mehr). */
@@ -191,16 +189,15 @@ class ShoppingViewModel @Inject constructor(
 
     val state: StateFlow<ShoppingUiState> = combine(
         combine(repository.observe(), store.drafts, categoryRules.rules) { all, drafts, rules ->
-            Triple(withoutPurchased(all, drafts), drafts.size, rules)
+            withoutPurchased(all, drafts) to rules
         },
         departmentRepository.observeDepartments(),
         departmentRepository.observeAssignments(),
         settings.groupShoppingByDepartment,
         catalogRepository.observeUnits(),
-    ) { (list, inPurchase, rules), stored, assignments, grouped, units ->
+    ) { (list, rules), stored, assignments, grouped, units ->
         val departments = stored.ifEmpty { DepartmentDefaults.entities() }
         ShoppingUiState(
-            inPurchase = inPurchase,
             loading = false,
             list = list,
             grouped = grouped,
@@ -248,15 +245,12 @@ class ShoppingViewModel @Inject constructor(
             }
         }
 
-    /** Eintrag aus dem Bearbeiten-Sheet entfernen (mit Rückgängig wie beim Abhaken). */
-    fun delete(id: String) = check(id)
-
     fun setQuantity(id: String, quantity: Int) = viewModelScope.launch {
         if (quantity >= 1) repository.setQuantity(id, quantity)
     }
 
-    /** Abhaken: Eintrag entfernen, mit Rückgängig. */
-    fun check(id: String) = viewModelScope.launch {
+    /** Löschen (nach links gewischt oder im Bearbeiten-Sheet): Eintrag von der Liste nehmen, mit Rückgängig. */
+    fun delete(id: String) = viewModelScope.launch {
         val removed = repository.remove(id) ?: return@launch
         messages.show(
             UiMessage(
@@ -269,8 +263,8 @@ class ShoppingViewModel @Inject constructor(
     }
 
     /**
-     * Nach rechts gewischt ("Gekauft"): Artikel in den Einkauf legen. Er verschwindet aus der Liste, lässt sich im
-     * Einkauf ergänzen (Barcode, Ablaufdatum, Ort) und wird von dort gesammelt in den Bestand übernommen.
+     * Nach rechts gewischt ("Zur Scan-Liste"): Artikel auf die Scan-Liste legen. Er verschwindet aus der Liste, lässt
+     * sich dort ergänzen (Barcode, Ablaufdatum, Ort) und wird von dort gesammelt in den Bestand übernommen.
      */
     fun toPurchase(key: String, payload: ShoppingPayload) = viewModelScope.launch {
         val added = store.addChecked(draftFactory.forPayload(key, payload))

@@ -40,12 +40,12 @@ sealed interface ScanUiState {
     data class Result(val outcome: ScanOutcome, val onShoppingList: Boolean = false) : ScanUiState
 
     /**
-     * "+ Bestand": Produkt erkannt, jetzt wird das Ablaufdatum gescannt. [linkDraftId]: nur mit Namen abgehakter
-     * Artikel, den der Scan ergänzt (sonst entsteht ein eigener Artikel).
+     * "+ Bestand": Produkt erkannt, jetzt wird das Ablaufdatum gescannt. [linkDraftId]: nur mit Namen auf der Scan-Liste
+     * stehender Artikel, den der Scan ergänzt (sonst entsteht ein eigener Artikel).
      */
     data class PurchaseExpiry(val outcome: ScanOutcome, val linkDraftId: String? = null) : ScanUiState
 
-    /** "+ Bestand": Gehört der Scan zu einem nur mit Namen abgehakten Artikel ([candidates])? */
+    /** "+ Bestand": Gehört der Scan zu einem nur mit Namen auf der Scan-Liste stehenden Artikel ([candidates])? */
     data class PurchaseLink(val outcome: ScanOutcome, val candidates: List<PurchaseDraft>) : ScanUiState
 }
 
@@ -148,7 +148,7 @@ class ScanViewModel @Inject constructor(
             _state.value = ScanUiState.Loading(barcode)
             job = viewModelScope.launch {
                 val outcome = resolveForScan(barcode)
-                // Nur mit Namen abgehakte Artikel ("Milch") lassen sich nicht automatisch zuordnen → nachfragen.
+                // Nur mit Namen auf der Scan-Liste stehende Artikel ("Milch") lassen sich nicht automatisch zuordnen → nachfragen.
                 val candidates = PurchaseLogic.linkCandidates(purchaseDrafts.all(), buildDraft(outcome, null))
                 _state.value = if (candidates.isEmpty()) ScanUiState.PurchaseExpiry(outcome)
                 else ScanUiState.PurchaseLink(outcome, candidates)
@@ -310,6 +310,8 @@ class ScanViewModel @Inject constructor(
                     current is ScanUiState.Result && current.outcome.barcode == updated.barcode ->
                         current.copy(outcome = current.outcome.copy(remote = updated.remote, pendingImageUrl = null))
                     current is ScanUiState.PurchaseExpiry && current.outcome.barcode == updated.barcode ->
+                        current.copy(outcome = current.outcome.copy(remote = updated.remote, pendingImageUrl = null))
+                    current is ScanUiState.PurchaseLink && current.outcome.barcode == updated.barcode ->
                         current.copy(outcome = current.outcome.copy(remote = updated.remote, pendingImageUrl = null))
                     else -> current
                 }
