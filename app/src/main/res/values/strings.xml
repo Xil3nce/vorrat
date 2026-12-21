@@ -319,7 +319,7 @@
     <string name="purchase_added_more">%1$s: jetzt %2$d× im Einkauf</string>
     <string name="purchase_title">Einkauf</string>
     <string name="purchase_edit_title">Einkauf: Artikel ergänzen</string>
-    <string name="purchase_empty">Noch nichts im Einkauf. Auf der Einkaufsliste gekaufte Artikel nach rechts wischen oder im Scanner „+ Bestand“ wählen und die Einkäufe scannen.</string>
+    <string name="purchase_empty">Die Scan-Liste ist leer. Auf der Einkaufsliste Artikel nach rechts wischen („Zur Scan-Liste“) oder im Scanner „+ Bestand“ wählen und die Einkäufe scannen.</string>
     <string name="purchase_scan_item">Barcode scannen</string>
     <string name="purchase_hint">Antippen zum Ergänzen der Details, nach links wischen zum Entfernen. Wenn alles passt, unten in den Bestand übernehmen.</string>
     <string name="purchase_commit_count">In Bestand übernehmen (%1$d)</string>
