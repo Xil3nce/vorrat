@@ -31,6 +31,8 @@ SDK-Pfad steht in `local.properties`, Firebase-Konfiguration in `app/google-serv
   Schlüssel. Bilder der Artikel gehen als `images/{name}` hoch (Cache-Bild wird beim Speichern in den `ImageStore` kopiert).
 - `categoryRules` (gelernte Zuordnung Kategorie → Zutatengruppe, `CategoryRuleStore`, Room v14) wie `shoppingAliases`:
   nur `DATA`, Doc-ID = URL-kodierter Schlüssel. Reihenfolge der Gruppe: manuell > Regel > `OffCategoryMapping` > Stichwörter.
+  Seit 2.29 hat das Produktformular kein Gruppenfeld mehr: keine neuen Handwerte/Regeln, Altdaten wirken weiter
+  (Regeln in den Einstellungen nur noch löschbar, Abschnitt ohne Regeln ausgeblendet).
   `products.categoryTags` = alle "en:"-Tags von OFF (nur gültig, wenn der letzte Tag = `category`);
   Altbestand füllt `CategoryTagsBackfillWorker` einmal pro Produkt nach.
 - Pro Gerät: OFF-Cache, Erinnerungs-Einstellungen, Haushaltszuordnung (`HouseholdStore`), eigener Name im Verlauf.

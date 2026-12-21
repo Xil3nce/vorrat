@@ -124,7 +124,6 @@ fun StockFormScreen(
     val types by viewModel.quantityTypes.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val manualNames by viewModel.manualProductNames.collectAsStateWithLifecycle()
-    val rules by viewModel.rules.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { viewModel.saved.collect { onDone() } }
 
@@ -272,7 +271,7 @@ fun StockFormScreen(
                     },
                 ) {
                     if (showProductExtras) {
-                        ProductExtraFields(form = state.product, units = units, categories = categories, rules = rules, onChange = viewModel::updateProduct)
+                        ProductExtraFields(form = state.product, units = units, categories = categories, onChange = viewModel::updateProduct)
                     }
                     if (showEntry) {
                         EntryExtraFields(form = state.entry, locations = locations, types = types, onChange = viewModel::updateEntry)
@@ -570,7 +569,6 @@ private fun ProductExtraFields(
     form: ProductForm,
     units: List<UnitEntity>,
     categories: List<String>,
-    rules: Map<String, String>,
     onChange: ((ProductForm) -> ProductForm) -> Unit,
 ) {
     OutlinedTextField(
@@ -637,22 +635,6 @@ private fun ProductExtraFields(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    val detected = remember(form.name, form.category, form.categoryTags, rules) {
-        de.frelina.vorrat.domain.IngredientMatcher.match(form.name, form.category.ifBlank { null }, form.categoryTags, rules)
-            ?.let(de.frelina.vorrat.domain.IngredientGroups::label)
-    }
-    de.frelina.vorrat.ui.components.IngredientGroupField(
-        label = stringResource(R.string.field_ingredient_group),
-        selected = form.ingredientGroup,
-        nullOptionLabel = if (detected != null) {
-            stringResource(R.string.ingredient_group_auto_detected, detected)
-        } else {
-            stringResource(R.string.ingredient_group_auto_none)
-        },
-        onSelect = { g -> onChange { it.copy(ingredientGroup = g) } },
-        supportingText = { Text(stringResource(R.string.field_ingredient_group_help)) },
-        modifier = Modifier.fillMaxWidth(),
-    )
 }
 
 /** Abschnitt "Bestand": Anzahl, Ort, Ablaufdatum, Eingefroren (mit Datum und NFC-Chip). */

@@ -104,7 +104,8 @@ class CategoryTagsBackfillTest : DbTestBase() {
         source.results["222"] = found("222", null)
         backfill.run()
         backfill.run()
-        assertEquals(listOf("111", "222"), source.calls)
+        // Reihenfolge folgt den zufälligen Produkt-IDs – geprüft wird nur "jedes genau einmal".
+        assertEquals(listOf("111", "222"), source.calls.sorted())
     }
 
     @Test fun `Netzwerkfehler fuehrt zu Retry und wird erneut versucht`() = runBlocking {
