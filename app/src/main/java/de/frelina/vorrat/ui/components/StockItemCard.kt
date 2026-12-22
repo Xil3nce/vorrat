@@ -111,13 +111,23 @@ fun StockItemCard(
                     )
                     // Marke zuletzt: ist am wenigsten wichtig und darf bei Platzmangel abgeschnitten werden.
                     val sub = listOfNotNull(locationText(item), item.brand?.takeIf { it.isNotBlank() }).joinToString(" · ")
-                    Text(
-                        sub,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = VorratTheme.colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (item.locationId != null) {
+                            LocationGlyph(
+                                LocationIcon.of(item.locationIcon),
+                                Modifier.padding(end = 4.dp),
+                                size = 16.dp,
+                                tint = VorratTheme.colors.textSecondary,
+                            )
+                        }
+                        Text(
+                            sub,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = VorratTheme.colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     item.frozenAt?.let { frozen ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(

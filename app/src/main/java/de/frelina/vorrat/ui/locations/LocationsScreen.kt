@@ -1,6 +1,11 @@
 package de.frelina.vorrat.ui.locations
 
 import de.frelina.vorrat.ui.components.EmptyState
+import de.frelina.vorrat.ui.components.LocationGlyph
+import de.frelina.vorrat.ui.components.LocationIcon
+import de.frelina.vorrat.ui.components.LocationIconPicker
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +34,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.TableRows
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -113,10 +117,11 @@ class LocationsViewModel @Inject constructor(
     private val _inUse = MutableStateFlow<InUseInfo?>(null)
     val inUse: StateFlow<InUseInfo?> = _inUse.asStateFlow()
 
-    suspend fun add(name: String, levels: Int?, shelves: Int?): SaveResult = repository.addLocation(name, levels, shelves)
+    suspend fun add(name: String, levels: Int?, shelves: Int?, icon: String?): SaveResult =
+        repository.addLocation(name, levels, shelves, icon)
 
-    suspend fun update(location: LocationEntity, name: String, levels: Int?, shelves: Int?): SaveResult =
-        repository.updateLocation(location, name, levels, shelves)
+    suspend fun update(location: LocationEntity, name: String, levels: Int?, shelves: Int?, icon: String?): SaveResult =
+        repository.updateLocation(location, name, levels, shelves, icon)
 
     fun delete(location: LocationEntity) = viewModelScope.launch {
         val result = repository.deleteLocation(location)
@@ -218,7 +223,7 @@ fun LocationsScreen(
             title = stringResource(R.string.locations_edit),
             initial = target,
             onDismiss = { editTarget = null },
-            onConfirm = { name, levels, shelves -> viewModel.update(target, name, levels, shelves) },
+            onConfirm = { name, levels, shelves, icon -> viewModel.update(target, name, levels, shelves, icon) },
             onDelete = { editTarget = null; deleteTarget = target },
         )
     }
@@ -288,11 +293,11 @@ private fun LocationCard(stat: LocationStat, color: Color, onClick: () -> Unit, 
                 Modifier.size(50.dp).clip(RoundedCornerShape(16.dp)).background(color),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    if (loc == null) Icons.Outlined.Place else Icons.Outlined.TableRows,
-                    contentDescription = null,
-                    tint = VorratTheme.colors.onAccent,
-                )
+                if (loc == null) {
+                    Icon(Icons.Outlined.Place, contentDescription = null, tint = VorratTheme.colors.onAccent)
+                } else {
+                    LocationGlyph(LocationIcon.of(loc.icon), size = 28.dp, tint = VorratTheme.colors.onAccent)
+                }
             }
             Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
@@ -360,7 +365,7 @@ private fun parseSlotCount(text: String): Result<Int?> {
 }
 
 /**
- * Ort anlegen/bearbeiten: Name sowie optional die Anzahl der Ebenen und Fächer.
+ * Ort anlegen/bearbeiten: Name, Icon sowie optional die Anzahl der Ebenen und Fächer.
  * [onConfirm] liefert das Speicherergebnis, damit Fehler (leer/doppelt) im Dialog erscheinen.
  */
 @Composable
@@ -368,12 +373,13 @@ private fun LocationDialog(
     title: String,
     initial: LocationEntity?,
     onDismiss: () -> Unit,
-    onConfirm: suspend (name: String, levels: Int?, shelves: Int?) -> SaveResult,
+    onConfirm: suspend (name: String, levels: Int?, shelves: Int?, icon: String?) -> SaveResult,
     onDelete: (() -> Unit)? = null,
 ) {
     var name by rememberSaveable { mutableStateOf(initial?.name.orEmpty()) }
     var levels by rememberSaveable { mutableStateOf(initial?.levels?.toString().orEmpty()) }
     var shelves by rememberSaveable { mutableStateOf(initial?.shelves?.toString().orEmpty()) }
+    var icon by rememberSaveable { mutableStateOf(initial?.icon) }
     var nameError by remember { mutableStateOf<Int?>(null) }
     var levelsError by remember { mutableStateOf(false) }
     var shelvesError by remember { mutableStateOf(false) }
@@ -384,7 +390,7 @@ private fun LocationDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it; nameError = null },
@@ -393,6 +399,7 @@ private fun LocationDialog(
                     isError = nameError != null,
                     supportingText = nameError?.let { e -> { Text(stringResource(e), color = MaterialTheme.colorScheme.error) } },
                 )
+                LocationIconPicker(selected = icon, onSelect = { icon = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SlotCountField(
                         value = levels,
@@ -434,7 +441,7 @@ private fun LocationDialog(
                 shelvesError = sh.isFailure
                 if (l.isSuccess && sh.isSuccess) {
                     scope.launch {
-                        when (onConfirm(name, l.getOrNull(), sh.getOrNull())) {
+                        when (onConfirm(name, l.getOrNull(), sh.getOrNull(), icon)) {
                             is SaveResult.Saved -> onDismiss()
                             SaveResult.Blank -> nameError = R.string.error_required
                             SaveResult.Duplicate -> nameError = R.string.error_duplicate_name

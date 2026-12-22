@@ -66,6 +66,8 @@ class BackupRoundTripTest : DbTestBase() {
         val image = imageStore.saveBytes(byteArrayOf(9, 8, 7, 6))
         val loc = location("Keller")
         location("Kühlschrank")
+        // Neu in Schema 15: gewähltes Icon; "Kühlschrank" bleibt ohne Auswahl.
+        db.locationDao().update(db.locationDao().getById(loc)!!.copy(icon = "keller"))
         db.unitDao().insert(de.frelina.vorrat.data.db.UnitEntity(symbol = "Dose", name = "Dose"))
         val p1 = product(imagePath = image)
         val p2 = product(name = "Ohne Barcode", barcode = null, category = null)

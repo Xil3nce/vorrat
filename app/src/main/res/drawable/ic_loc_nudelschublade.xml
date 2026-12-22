@@ -1,0 +1,39 @@
+<!-- Orts-Icon "Nudelschublade"; Auswahl in ui/components/LocationIcon.kt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillAlpha="0.2"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.1 14.7h15.8a1.6 1.6 0 0 1 1.6 1.6v3.6a1.6 1.6 0 0 1 -1.6 1.6h-15.8a1.6 1.6 0 0 1 -1.6 -1.6v-3.6a1.6 1.6 0 0 1 1.6 -1.6z" />
+    <path
+        android:fillAlpha="0.2"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.7 5.7L2.8 2.5l1.1 2.35l-1.1 2.35l1.1 2.35l-1.1 2.35L10.7 8.7zM13.3 5.7L21.2 2.5l-1.1 2.35l1.1 2.35l-1.1 2.35l1.1 2.35L13.3 8.7z" />
+    <path
+        android:pathData="M4.1 14.7h15.8a1.6 1.6 0 0 1 1.6 1.6v3.6a1.6 1.6 0 0 1 -1.6 1.6h-15.8a1.6 1.6 0 0 1 -1.6 -1.6v-3.6a1.6 1.6 0 0 1 1.6 -1.6z"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M10.7 5.7L2.8 2.5l1.1 2.35l-1.1 2.35l1.1 2.35l-1.1 2.35L10.7 8.7zM13.3 5.7L21.2 2.5l-1.1 2.35l1.1 2.35l-1.1 2.35l1.1 2.35L13.3 8.7z"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M10 18.1h4"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M10.7 5.7a1.8 1.8 0 0 1 2.6 0M10.7 8.7a1.8 1.8 0 0 0 2.6 0"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

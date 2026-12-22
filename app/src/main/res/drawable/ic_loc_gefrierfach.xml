@@ -1,0 +1,29 @@
+<!-- Orts-Icon "Gefrierfach"; Auswahl in ui/components/LocationIcon.kt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillAlpha="0.2"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5 5h14a2.2 2.2 0 0 1 2.2 2.2v9.6a2.2 2.2 0 0 1 -2.2 2.2h-14a2.2 2.2 0 0 1 -2.2 -2.2v-9.6a2.2 2.2 0 0 1 2.2 -2.2z" />
+    <path
+        android:pathData="M5 5h14a2.2 2.2 0 0 1 2.2 2.2v9.6a2.2 2.2 0 0 1 -2.2 2.2h-14a2.2 2.2 0 0 1 -2.2 -2.2v-9.6a2.2 2.2 0 0 1 2.2 -2.2z"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M9 8.5V15.5M5.97 10.25L12.03 13.75M5.97 13.75L12.03 10.25"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M17.2 9.8V14.2"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

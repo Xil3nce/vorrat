@@ -30,6 +30,8 @@ data class StockItem(
     val ingredientGroup: String? = null,
     /** OFF-Kategorie-Tags des Produkts (siehe ProductEntity.categoryTags). */
     val categoryTags: String? = null,
+    /** Icon-Schlüssel des Orts (siehe LocationEntity.icon). */
+    val locationIcon: String? = null,
 ) {
     /** Maßgebliches Datum: Ablaufdatum oder – bei geöffneten Packungen – das frühere "verbrauchen bis". */
     val effectiveExpiry: LocalDate?

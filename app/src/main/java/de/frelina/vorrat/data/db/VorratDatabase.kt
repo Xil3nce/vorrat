@@ -48,14 +48,14 @@ abstract class VorratDatabase : RoomDatabase() {
     abstract fun categoryRuleDao(): CategoryRuleDao
 
     companion object {
-        const val VERSION = 14
+        const val VERSION = 15
         const val NAME = "vorrat.db"
 
         /**
          * Alle Migrationen. Neue Schema-Versionen: VERSION erhöhen, Migration hier ergänzen,
          * exportiertes Schema (app/schemas) committen und einen MigrationTest schreiben.
          */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
 
         /** Startwerte für Einheiten und Menge-Arten beim ersten Anlegen der Datenbank. */
         val SEED_CALLBACK = object : Callback() {
@@ -336,5 +336,12 @@ val MIGRATION_13_14 = object : Migration(13, 14) {
             "CREATE TABLE IF NOT EXISTS `category_rules` (`key` TEXT NOT NULL, `groupId` TEXT NOT NULL, " +
                 "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`key`))",
         )
+    }
+}
+
+/** Schema 15: gewähltes Icon je Ort (null = Standard-Icon). */
+val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE locations ADD COLUMN icon TEXT")
     }
 }

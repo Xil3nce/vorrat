@@ -49,6 +49,8 @@ import de.frelina.vorrat.domain.ConsumeListLogic
 import de.frelina.vorrat.ui.components.GlassCard
 import de.frelina.vorrat.ui.components.GlassIconButton
 import de.frelina.vorrat.ui.components.OpenedBadge
+import de.frelina.vorrat.ui.components.LocationGlyph
+import de.frelina.vorrat.ui.components.LocationIcon
 import de.frelina.vorrat.ui.components.ProductImage
 import de.frelina.vorrat.ui.purchase.SwipeToDelete
 import de.frelina.vorrat.ui.scan.ConsumeDialog
@@ -179,6 +181,14 @@ private fun ConsumeRowCard(row: ConsumeRow, onClick: () -> Unit, onAdjust: (Int)
                     val place = item.locationName ?: stringResource(R.string.location_none)
                     val expiry = item.effectiveExpiry
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (item.locationId != null) {
+                            LocationGlyph(
+                                LocationIcon.of(item.locationIcon),
+                                Modifier.padding(end = 4.dp),
+                                size = 16.dp,
+                                tint = colors.textSecondary,
+                            )
+                        }
                         Text(
                             if (expiry == null) place else stringResource(R.string.consume_list_sub, place, ConsumeListLogic.shortDate(expiry)),
                             style = MaterialTheme.typography.bodySmall,

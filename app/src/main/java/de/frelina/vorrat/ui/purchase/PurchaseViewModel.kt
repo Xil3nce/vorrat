@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.frelina.vorrat.R
+import de.frelina.vorrat.data.db.LocationEntity
 import de.frelina.vorrat.data.db.StockItem
 import de.frelina.vorrat.data.purchase.PurchaseDraft
 import de.frelina.vorrat.data.purchase.PurchaseDraftStore
@@ -49,11 +50,11 @@ class PurchaseViewModel @Inject constructor(
         catalogRepository.observeLocations(),
         catalogRepository.observeQuantityTypes(),
     ) { drafts, locations, types ->
-        val locationNames = locations.associate { it.id to it.name }
+        val locationsById = locations.associateBy { it.id }
         val symbols = types.associate { it.id to it.symbol }
         PurchaseUiState(
             loading = false,
-            rows = drafts.map { d -> PurchaseRow(d, toStockItem(d, locationNames, symbols), d.isComplete()) },
+            rows = drafts.map { d -> PurchaseRow(d, toStockItem(d, locationsById, symbols), d.isComplete()) },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PurchaseUiState())
 
@@ -100,7 +101,7 @@ class PurchaseViewModel @Inject constructor(
 
     companion object {
         /** Artikel wie einen Bestandseintrag darstellen (für [de.frelina.vorrat.ui.components.StockItemCard]). */
-        fun toStockItem(d: PurchaseDraft, locationNames: Map<String, String>, symbols: Map<String, String>) = StockItem(
+        fun toStockItem(d: PurchaseDraft, locations: Map<String, LocationEntity>, symbols: Map<String, String>) = StockItem(
             entryId = d.id,
             productId = d.productId.orEmpty(),
             locationId = d.locationId,
@@ -116,7 +117,8 @@ class PurchaseViewModel @Inject constructor(
             imagePath = d.imagePath,
             category = d.category.ifBlank { null },
             categoryTags = d.categoryTags,
-            locationName = d.locationId?.let(locationNames::get),
+            locationName = d.locationId?.let(locations::get)?.name,
+            locationIcon = d.locationId?.let(locations::get)?.icon,
             quantityTypeSymbol = d.quantityTypeId?.let(symbols::get).orEmpty(),
             frozenAt = if (d.frozen) date(d.frozenAt) ?: java.time.LocalDate.now() else null,
             nfcTagId = d.nfcTagId,

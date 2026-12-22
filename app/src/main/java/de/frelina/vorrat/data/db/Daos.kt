@@ -245,7 +245,7 @@ interface StockEntryDao {
             SELECT e.id AS entryId, e.productId, e.locationId, e.level, e.shelf, e.expiryDate,
                    e.quantity, e.quantityTypeId, e.note, e.openedAt, e.openedDays, e.frozenAt, e.nfcTagId,
                    p.name AS productName, p.brand, p.barcode, p.imagePath, p.category, p.categoryTags, p.ingredientGroup,
-                   l.name AS locationName, q.symbol AS quantityTypeSymbol
+                   l.name AS locationName, l.icon AS locationIcon, q.symbol AS quantityTypeSymbol
             FROM stock_entries e
             JOIN products p ON p.id = e.productId
             LEFT JOIN locations l ON l.id = e.locationId

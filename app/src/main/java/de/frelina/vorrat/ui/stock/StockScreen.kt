@@ -50,6 +50,9 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.WrongLocation
+import de.frelina.vorrat.ui.components.LocationGlyph
+import de.frelina.vorrat.ui.components.LocationIcon
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
@@ -468,31 +471,41 @@ private fun FilterRow(state: StockUiState, viewModel: StockViewModel) {
             label = { Text(stringResource(R.string.stock_filter_all)) },
         )
         Box {
+            val selectedLocation = state.locations.firstOrNull { it.id == state.locationId }
             val selectedName = if (state.locationId == StockQueries.NO_LOCATION) {
                 stringResource(R.string.location_none)
             } else {
-                state.locations.firstOrNull { it.id == state.locationId }?.name
+                selectedLocation?.name
             }
             FilterChip(
                 selected = selectedName != null,
                 onClick = { locationMenu = true },
                 label = { Text(selectedName ?: stringResource(R.string.stock_filter_location)) },
-                leadingIcon = { Icon(Icons.Outlined.Place, contentDescription = null) },
+                leadingIcon = {
+                    if (selectedLocation != null) {
+                        LocationGlyph(LocationIcon.of(selectedLocation.icon))
+                    } else {
+                        Icon(Icons.Outlined.Place, contentDescription = null)
+                    }
+                },
             )
             DropdownMenu(expanded = locationMenu, onDismissRequest = { locationMenu = false }) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.stock_filter_all_locations)) },
+                    leadingIcon = { Icon(Icons.Outlined.Place, contentDescription = null) },
                     onClick = { viewModel.setLocation(null); locationMenu = false },
                 )
                 if (state.unassignedCount > 0 || state.locationId == StockQueries.NO_LOCATION) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.stock_filter_no_location, state.unassignedCount)) },
+                        leadingIcon = { Icon(Icons.Outlined.WrongLocation, contentDescription = null) },
                         onClick = { viewModel.setLocation(StockQueries.NO_LOCATION); locationMenu = false },
                     )
                 }
                 state.locations.forEach { loc ->
                     DropdownMenuItem(
                         text = { Text(loc.name) },
+                        leadingIcon = { LocationGlyph(LocationIcon.of(loc.icon)) },
                         onClick = { viewModel.setLocation(loc.id); locationMenu = false },
                     )
                 }

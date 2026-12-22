@@ -1,0 +1,41 @@
+<!-- Orts-Icon "Tierfutter"; Auswahl in ui/components/LocationIcon.kt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillAlpha="0.2"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12 12c-2.9 0-5.4 3-5.4 5.5 0 1.8 1.2 2.9 2.9 2.9 1 0 1.6-0.4 2.5-0.4s1.5 0.4 2.5 0.4c1.7 0 2.9-1.1 2.9-2.9C17.4 15 14.9 12 12 12z" />
+    <path
+        android:pathData="M12 12c-2.9 0-5.4 3-5.4 5.5 0 1.8 1.2 2.9 2.9 2.9 1 0 1.6-0.4 2.5-0.4s1.5 0.4 2.5 0.4c1.7 0 2.9-1.1 2.9-2.9C17.4 15 14.9 12 12 12z"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M2.9 11.2a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0z"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M7 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M13 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M17.7 11.2a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0z"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

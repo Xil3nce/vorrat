@@ -65,6 +65,8 @@ import de.frelina.vorrat.domain.StockQueries
 import de.frelina.vorrat.ui.components.EmptyState
 import de.frelina.vorrat.ui.components.GlassCard
 import de.frelina.vorrat.ui.components.GlassIconButton
+import de.frelina.vorrat.ui.components.LocationGlyph
+import de.frelina.vorrat.ui.components.LocationIcon
 import de.frelina.vorrat.ui.components.StockItemCard
 import de.frelina.vorrat.ui.components.UiMessages
 import de.frelina.vorrat.ui.navigation.LocationRoute
@@ -118,6 +120,8 @@ data class LocationUiState(
     val loading: Boolean = true,
     /** Ortsname; null = "Ohne Ort" (oder gelöscht, siehe [missing]). */
     val name: String? = null,
+    /** Icon des Orts; null = "Ohne Ort" oder gelöscht. */
+    val icon: LocationIcon? = null,
     val missing: Boolean = false,
     /** Raster; null = Ort ohne Ebenen/Fächer oder "Ohne Ort" → [items] direkt als Liste. */
     val grid: LocationGridLayout? = null,
@@ -145,6 +149,7 @@ class LocationViewModel @Inject constructor(
             LocationUiState(
                 loading = false,
                 name = d.location?.name,
+                icon = d.location?.let { LocationIcon.of(it.icon) },
                 missing = d.missing,
                 grid = grid,
                 total = atLocation.size,
@@ -164,6 +169,8 @@ class LocationViewModel @Inject constructor(
 data class LocationSlotUiState(
     val loading: Boolean = true,
     val name: String? = null,
+    /** Icon des Orts; null = "Ohne Ort" oder gelöscht. */
+    val icon: LocationIcon? = null,
     val missing: Boolean = false,
     val items: List<StockItem> = emptyList(),
     val today: LocalDate = LocalDate.now(),
@@ -187,6 +194,7 @@ class LocationSlotViewModel @Inject constructor(
             LocationSlotUiState(
                 loading = false,
                 name = d.location?.name,
+                icon = d.location?.let { LocationIcon.of(it.icon) },
                 missing = d.missing,
                 items = LocationGrid.filter(d.items, d.location, route.locationId, slot, d.today, d.leadDays),
                 today = d.today,
@@ -237,7 +245,7 @@ fun LocationScreen(
     viewModel: LocationViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LocationScaffold(locationName(state.name, state.missing), onBack) { padding ->
+    LocationScaffold(locationName(state.name, state.missing), state.icon, onBack) { padding ->
         when {
             state.loading -> Loading(padding)
             state.missing -> Empty(padding, Icons.Outlined.Place, R.string.location_empty_title, R.string.location_missing)
@@ -272,7 +280,7 @@ fun LocationSlotScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val title = stringResource(R.string.location_title_parts, locationName(state.name, state.missing), slotLabel(viewModel.slot))
-    LocationScaffold(title, onBack) { padding ->
+    LocationScaffold(title, state.icon, onBack) { padding ->
         when {
             state.loading -> Loading(padding)
             state.missing -> Empty(padding, Icons.Outlined.Place, R.string.location_empty_title, R.string.location_missing)
@@ -292,11 +300,21 @@ fun LocationSlotScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LocationScaffold(title: String, onBack: () -> Unit, content: @Composable (PaddingValues) -> Unit) {
+private fun LocationScaffold(
+    title: String,
+    icon: LocationIcon?,
+    onBack: () -> Unit,
+    content: @Composable (PaddingValues) -> Unit,
+) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        icon?.let { LocationGlyph(it, Modifier.padding(end = 10.dp), size = 26.dp) }
+                        Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                },
                 navigationIcon = {
                     GlassIconButton(
                         Icons.AutoMirrored.Outlined.ArrowBack,

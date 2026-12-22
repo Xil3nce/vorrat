@@ -43,6 +43,8 @@ SDK-Pfad steht in `local.properties`, Firebase-Konfiguration in `app/google-serv
   Der aktuelle Code steht nach dem ersten Erneuern in `households/{hid}.code`; `SyncManager` übernimmt ihn und prüft
   per `dropIfRemoved`, ob das Handy entfernt wurde (nur bei eindeutiger Server-Antwort). Regeländerungen immer mit
   dem Firestore-Emulator prüfen und danach in der Firebase-Konsole veröffentlichen.
+- Orts-Icons: `locations.icon` (Room v15) = Schlüssel aus `ui/components/LocationIcon.kt`, null = Standard. Schlüssel nie
+  umbenennen; neues Icon = `ic_loc_*`-Drawable + Name in `strings.xml` + Eintrag im Enum (vor `STANDARD`).
 - NFC: Chips enthalten `vorrat://entry/{id}` (`NfcLink`); maßgeblich ist die Chip-Kennung `nfcTagId` am Eintrag.
 
 ## Konventionen
