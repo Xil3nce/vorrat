@@ -63,7 +63,7 @@ class ShoppingRepository @Inject constructor(
         aliasStore.aliases,
     ) { items, products, stock, aliases ->
         val byId = products.associateBy { it.id }
-        val shortages = ShoppingLogic.shortages(products, stock)
+        val shortages = ShoppingLogic.shortages(products, stock, aliases)
         val shortIds = shortages.map { it.product.id }.toSet()
         ShoppingList(
             shortages = shortages,
@@ -134,7 +134,7 @@ class ShoppingRepository @Inject constructor(
     /** Namen aller Einträge auf der Liste (manuell und unter Mindestbestand) für den Abgleich mit dem Wochenplan. */
     suspend fun listedNames(): List<String> {
         val manual = shoppingDao.getAll().map { it.name }
-        val shortages = ShoppingLogic.shortages(productDao.getAll(), stockDao.getAllItems()).map { it.product.name }
+        val shortages = ShoppingLogic.shortages(productDao.getAll(), stockDao.getAllItems(), aliasStore.all()).map { it.product.name }
         return manual + shortages
     }
 
@@ -306,6 +306,19 @@ class ShoppingRepository @Inject constructor(
         aliasStore.remember(listName, productId)
     }
 
+    /**
+     * Statt [productId] wurde [substituteId] gekauft: Einträge des ursprünglichen Produkts sind erledigt. Hat es einen
+     * Mindestbestand, zählt der Bestand des Ersatzes dafür mit (sonst stünde es gleich wieder auf der Liste). Das
+     * Produkt selbst, sein Verlauf und sein Bestand bleiben unverändert.
+     */
+    suspend fun markSubstituted(productId: String, substituteId: String) {
+        if (productId == substituteId) return
+        removeForProduct(productId)
+        if ((productDao.getById(productId)?.minStock ?: 0) > 0) {
+            aliasStore.remember(ShoppingLogic.substituteKey(productId, substituteId), substituteId)
+        }
+    }
+
     /** Produkt zu einem Listeneintrag: verknüpft, sonst über den Namen (exakt oder gemerkt); null = unbekannt. */
     suspend fun productFor(item: ShoppingItemEntity): ProductEntity? =
         item.productId?.let { productDao.getById(it) } ?: ShoppingLogic.matchProduct(item.name, productDao.getAll(), aliasStore.all())
@@ -316,7 +329,7 @@ class ShoppingRepository @Inject constructor(
     suspend fun isOnList(productId: String): Boolean {
         if (shoppingDao.getForProduct(productId).isNotEmpty()) return true
         val product = productDao.getById(productId) ?: return false
-        return ShoppingLogic.shortages(listOf(product), stockDao.getItemsForProduct(productId)).isNotEmpty()
+        return ShoppingLogic.shortages(listOf(product), stockDao.getAllItems(), aliasStore.all()).isNotEmpty()
     }
 
     private suspend fun save(item: ShoppingItemEntity) {

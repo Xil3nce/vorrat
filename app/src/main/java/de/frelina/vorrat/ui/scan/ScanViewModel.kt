@@ -40,12 +40,15 @@ sealed interface ScanUiState {
     data class Result(val outcome: ScanOutcome, val onShoppingList: Boolean = false) : ScanUiState
 
     /**
-     * "+ Bestand": Produkt erkannt, jetzt wird das Ablaufdatum gescannt. [linkDraftId]: nur mit Namen auf der Scan-Liste
-     * stehender Artikel, den der Scan ergänzt (sonst entsteht ein eigener Artikel).
+     * "+ Bestand": Produkt erkannt, jetzt wird das Ablaufdatum gescannt. [linkDraftId]: Artikel der Scan-Liste,
+     * den der Scan ergänzt oder ersetzt (sonst entsteht ein eigener Artikel).
      */
     data class PurchaseExpiry(val outcome: ScanOutcome, val linkDraftId: String? = null) : ScanUiState
 
-    /** "+ Bestand": Gehört der Scan zu einem nur mit Namen auf der Scan-Liste stehenden Artikel ([candidates])? */
+    /**
+     * "+ Bestand": Gehört der Scan zu einem Artikel der Scan-Liste ([candidates])? Nur mit Namen eingetragene werden
+     * ergänzt, ähnliche Produkte (z. B. andere Marke) ersetzt.
+     */
     data class PurchaseLink(val outcome: ScanOutcome, val candidates: List<PurchaseDraft>) : ScanUiState
 }
 
@@ -148,7 +151,8 @@ class ScanViewModel @Inject constructor(
             _state.value = ScanUiState.Loading(barcode)
             job = viewModelScope.launch {
                 val outcome = resolveForScan(barcode)
-                // Nur mit Namen auf der Scan-Liste stehende Artikel ("Milch") lassen sich nicht automatisch zuordnen → nachfragen.
+                // Nur mit Namen auf der Scan-Liste stehende Artikel ("Milch") und ähnliche Produkte einer anderen Marke
+                // lassen sich nicht automatisch zuordnen → nachfragen.
                 val candidates = PurchaseLogic.linkCandidates(purchaseDrafts.all(), buildDraft(outcome, null))
                 _state.value = if (candidates.isEmpty()) ScanUiState.PurchaseExpiry(outcome)
                 else ScanUiState.PurchaseLink(outcome, candidates)
@@ -196,7 +200,7 @@ class ScanViewModel @Inject constructor(
         )
     }
 
-    /** Antwort auf die Nachfrage: Scan ergänzt [draftId] (null = eigener Artikel), weiter zum Ablaufdatum. */
+    /** Antwort auf die Nachfrage: Scan ergänzt bzw. ersetzt [draftId] (null = eigener Artikel), weiter zum Ablaufdatum. */
     fun chooseLink(draftId: String?) {
         val link = _state.value as? ScanUiState.PurchaseLink ?: return
         _state.value = ScanUiState.PurchaseExpiry(link.outcome, draftId?.takeIf { id -> link.candidates.any { it.id == id } })
@@ -206,6 +210,7 @@ class ScanViewModel @Inject constructor(
     fun addToPurchase(expiry: LocalDate?) = viewModelScope.launch {
         val expiryState = _state.value as? ScanUiState.PurchaseExpiry ?: return@launch
         val outcome = expiryState.outcome
+        val replaced = expiryState.linkDraftId?.let { purchaseDrafts.get(it) }
         val draft = purchaseDrafts.addScanned(buildDraft(outcome, expiry), linkTo = expiryState.linkDraftId)
         lastPurchase = outcome.barcode to System.currentTimeMillis()
         _state.value = ScanUiState.Idle
@@ -213,6 +218,8 @@ class ScanViewModel @Inject constructor(
         val name = outcome.displayName
         messages.show(
             when {
+                draft.replacedProductId != null && draft.id == replaced?.id ->
+                    UiMessage(R.string.purchase_replaced, listOf(name ?: outcome.barcode, replaced.name))
                 name == null -> UiMessage(R.string.purchase_added, listOf(outcome.barcode))
                 count > 1 -> UiMessage(R.string.purchase_added_more, listOf(name, count))
                 else -> UiMessage(R.string.purchase_added, listOf(name))

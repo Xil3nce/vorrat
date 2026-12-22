@@ -8,6 +8,7 @@ import de.frelina.vorrat.data.db.newId
 import de.frelina.vorrat.data.image.ImageStore
 import de.frelina.vorrat.data.sync.RemoteMapper
 import de.frelina.vorrat.data.sync.RemoteWriter
+import de.frelina.vorrat.domain.SimilarProduct
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -65,6 +66,8 @@ data class PurchaseDraft(
     val shoppingKey: String? = null,
     /** Name des Listeneintrags (bei "i-…"-Schlüsseln), um ihn beim Übernehmen dem Produkt zuzuordnen. */
     val shoppingName: String? = null,
+    /** Produkt, das ursprünglich auf der Einkaufsliste stand und beim Scan durch dieses hier ersetzt wurde. */
+    val replacedProductId: String? = null,
     /** Wie oft ein abgehakter Artikel danach gescannt wurde (0 = nur abgehakt, noch ohne Scan-Angaben). */
     val scans: Int = 0,
     /** Anlegezeit (ms), bestimmt die Reihenfolge; 0 = noch nicht gespeichert. */
@@ -113,8 +116,9 @@ class PurchaseDraftStore(
 
     /**
      * Gescannten Artikel hinzufügen. Gleicher Barcode mit gleichem Ablaufdatum und Ort (und noch nicht bearbeitet)
-     * erhöht nur die Anzahl des vorhandenen Artikels. [linkTo]: im Scanner gewählter, nur mit Namen abgehakter
-     * Artikel, der mit dem Scan ergänzt wird. Liefert den betroffenen Artikel.
+     * erhöht nur die Anzahl des vorhandenen Artikels. [linkTo]: im Scanner gewählter
+     * Artikel der Liste, den der Scan ergänzt (nur mit Namen abgehakt) oder ersetzt (anderes Produkt). Liefert den
+     * betroffenen Artikel.
      */
     suspend fun addScanned(draft: PurchaseDraft, linkTo: String? = null): PurchaseDraft = modify { list ->
         // Im Einkaufsmodus abgehakt und jetzt zum ersten Mal gescannt: Artikel ergänzen statt verdoppeln.
@@ -124,7 +128,11 @@ class PurchaseDraftStore(
         if (index < 0) {
             (list + draft) to draft
         } else {
-            val merged = if (checked >= 0) PurchaseLogic.fillChecked(list[index], draft) else PurchaseLogic.increment(list[index])
+            val merged = when {
+                chosen >= 0 && PurchaseLogic.isKnown(list[index]) -> PurchaseLogic.replaceChecked(list[index], draft)
+                checked >= 0 -> PurchaseLogic.fillChecked(list[index], draft)
+                else -> PurchaseLogic.increment(list[index])
+            }
             list.toMutableList().also { it[index] = merged } to merged
         }
     }
@@ -301,23 +309,72 @@ object PurchaseLogic {
         quantityTypeId = scanned.quantityTypeId ?: checked.quantityTypeId,
     )
 
+    /** Steht hinter dem Artikel schon ein bestimmtes Produkt (sonst nur ein Name von der Einkaufsliste)? */
+    fun isKnown(draft: PurchaseDraft): Boolean = draft.productId != null || draft.barcode != null
+
     /**
-     * Nur mit Namen abgehakte Artikel (Freitext der Einkaufsliste, noch ohne Produkt und Barcode), zu denen ein Scan
-     * gehören könnte – leer, wenn der Scan ohnehin einem abgehakten Artikel zugeordnet wird. Passende Namen zuerst.
+     * Abgehakten Artikel durch ein anderes gescanntes Produkt ersetzen ("Meggle Streichzart" → "Streichzart" von Ja!).
+     * Alle Produktangaben kommen vom Scan, nichts wird vermischt; das bisherige Produkt selbst bleibt unberührt.
+     * Von der Zeile bleiben ID, Reihenfolge, Bezug zur Einkaufsliste und Anzahl, der Platz nur, wenn der Scan keinen hat.
+     */
+    fun replaceChecked(checked: PurchaseDraft, scanned: PurchaseDraft): PurchaseDraft {
+        val keepPlace = scanned.locationId == null
+        return scanned.copy(
+            id = checked.id,
+            shoppingKey = checked.shoppingKey,
+            shoppingName = checked.shoppingName,
+            replacedProductId = checked.productId,
+            scans = 1,
+            createdAt = checked.createdAt,
+            quantity = checked.quantity,
+            quantityTypeId = scanned.quantityTypeId ?: checked.quantityTypeId,
+            locationId = if (keepPlace) checked.locationId else scanned.locationId,
+            level = if (keepPlace) checked.level else scanned.level,
+            shelf = if (keepPlace) checked.shelf else scanned.shelf,
+        )
+    }
+
+    /**
+     * Artikel der Scan-Liste, zu denen ein Scan gehören könnte – leer, wenn er ohnehin einem abgehakten Artikel
+     * zugeordnet wird. Zuerst ähnliche Produkte ([replaceCandidates], werden ersetzt), dann nur mit Namen abgehakte
+     * Artikel (Freitext der Einkaufsliste, werden ergänzt), dort passende Namen zuerst.
      */
     fun linkCandidates(list: List<PurchaseDraft>, scanned: PurchaseDraft): List<PurchaseDraft> {
         if (checkedIndex(list, scanned) >= 0) return emptyList()
         val name = scanned.name.trim().lowercase()
-        return list.filter { it.shoppingKey != null && it.scans == 0 && it.productId == null && it.barcode == null }
+        val nameOnly = list.filter { it.shoppingKey != null && it.scans == 0 && !isKnown(it) }
             .sortedByDescending { c ->
                 val n = c.name.trim().lowercase()
                 n.isNotEmpty() && name.isNotEmpty() && (name.contains(n) || n.contains(name))
             }
+        return replaceCandidates(list, scanned) + nameOnly
     }
 
-    /** Artikel, die zum Eintrag [key] der Einkaufsliste gehören: dort abgehakt oder dasselbe Produkt gescannt. */
+    /**
+     * Abgehakte, noch nicht gescannte oder bearbeitete Artikel mit einem anderen Produkt derselben Art. Leer, wenn das
+     * gescannte Produkt schon auf der Liste steht (weitere Packung: keine erneute Nachfrage).
+     */
+    private fun replaceCandidates(list: List<PurchaseDraft>, scanned: PurchaseDraft): List<PurchaseDraft> {
+        val alreadyListed = list.any {
+            (it.barcode != null && it.barcode == scanned.barcode) || (it.productId != null && it.productId == scanned.productId)
+        }
+        if (alreadyListed) return emptyList()
+        return list.filter {
+            it.shoppingKey != null && it.scans == 0 && !it.edited && isKnown(it) &&
+                SimilarProduct.isSimilar(traits(it), traits(scanned))
+        }
+    }
+
+    private fun traits(d: PurchaseDraft) = SimilarProduct.Traits(d.name, d.brand, d.category, d.categoryTags)
+
+    /**
+     * Artikel, die zum Eintrag [key] der Einkaufsliste gehören: dort abgehakt, dasselbe Produkt gescannt oder das
+     * Produkt durch ein anderes ersetzt.
+     */
     fun forShoppingEntry(list: List<PurchaseDraft>, key: String, productId: String?): List<PurchaseDraft> =
-        list.filter { it.shoppingKey == key || (productId != null && it.productId == productId) }
+        list.filter {
+            it.shoppingKey == key || (productId != null && (it.productId == productId || it.replacedProductId == productId))
+        }
 
     private const val MAX_QUANTITY = 999
 }

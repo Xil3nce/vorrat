@@ -328,6 +328,10 @@
     <string name="purchase_link_scanned">Gescannt</string>
     <string name="purchase_link_title">Gehört es zu einem dieser Artikel?</string>
     <string name="purchase_link_text">Diese Artikel stehen nur mit Namen auf der Scan-Liste. Wähle den passenden, damit er die Produktdaten bekommt und kein doppeltes Produkt entsteht.</string>
+    <string name="purchase_link_text_replace">Wähle den Artikel, für den du diesen gekauft hast. Er wird auf der Scan-Liste ersetzt oder ergänzt, die Anzahl bleibt. Das bisherige Produkt und sein Bestand ändern sich nicht.</string>
+    <string name="purchase_link_replaces">wird ersetzt</string>
+    <string name="purchase_link_fills">wird ergänzt</string>
+    <string name="purchase_replaced">%1$s ersetzt %2$s auf der Scan-Liste</string>
     <string name="purchase_link_new">Als eigenen Artikel hinzufügen</string>
     <string name="form_scan_barcode">Barcode scannen – Produktdaten übernehmen</string>
     <string name="form_scan_barcode_title">Barcode scannen</string>
