@@ -116,6 +116,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.frelina.vorrat.R
 import de.frelina.vorrat.data.db.StockItem
 import de.frelina.vorrat.data.off.LookupErrorKind
+import de.frelina.vorrat.data.purchase.PurchaseLogic
 import de.frelina.vorrat.data.repo.ScanOutcome
 import de.frelina.vorrat.domain.Validated
 import de.frelina.vorrat.domain.Validation
@@ -858,8 +859,8 @@ private fun ExistingEntryDialog(
 }
 
 /**
- * "+ Bestand": Gehört der Scan zu einem Artikel, der nur mit Namen auf der Scan-Liste steht? Bottom-Sheet im
- * Glas-Stil: oben das gescannte Produkt, darunter je offenem Eintrag eine antippbare Karte und unten der Knopf
+ * "+ Bestand": Gehört der Scan zu einem Artikel der Scan-Liste (nur mit Namen eingetragen oder ähnliches Produkt)?
+ * Bottom-Sheet im Glas-Stil: oben das gescannte Produkt, darunter je Kandidat eine antippbare Karte und unten der Knopf
  * für einen eigenen Artikel ([onChoose] mit null). Wischen oder außen tippen bricht ab ([onDismiss]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -905,7 +906,9 @@ private fun PurchaseLinkSheet(
                 modifier = Modifier.padding(start = 8.dp, top = 12.dp).semantics { heading() },
             )
             Text(
-                stringResource(R.string.purchase_link_text),
+                stringResource(
+                    if (candidates.any(PurchaseLogic::isKnown)) R.string.purchase_link_text_replace else R.string.purchase_link_text,
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = VorratTheme.colors.textSecondary,
                 modifier = Modifier.padding(horizontal = 8.dp),
@@ -917,13 +920,24 @@ private fun PurchaseLinkSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ProductImage(draft.imagePath, size = 44.dp, name = draft.name)
-                        Text(
-                            draft.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-                        )
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(
+                                draft.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val action = stringResource(
+                                if (PurchaseLogic.isKnown(draft)) R.string.purchase_link_replaces else R.string.purchase_link_fills,
+                            )
+                            Text(
+                                listOfNotNull(draft.brand.takeIf { it.isNotBlank() }, action).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VorratTheme.colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         de.frelina.vorrat.ui.components.AmountBadge(
                             stringResource(R.string.shopping_quantity, draft.quantity.toIntOrNull() ?: 1),
                         )

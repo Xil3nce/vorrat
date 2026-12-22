@@ -63,8 +63,13 @@ class PurchaseCommitter @Inject constructor(
         }
         val itemId = draft.shoppingKey?.let(ShopMode::itemId)
         // Freitext ("Milch") als dieses Produkt gekauft: Namen merken, damit er künftig gleich verknüpft wird.
-        val listName = draft.shoppingName ?: itemId?.let { shoppingRepository.getById(it) }?.name
-        listName?.let { shoppingRepository.rememberBoughtAs(it, productId) }
+        // Nicht bei einem Ersatz: "Meggle Streichzart" soll beim nächsten Mal wieder Meggle meinen.
+        if (draft.replacedProductId == null) {
+            val listName = draft.shoppingName ?: itemId?.let { shoppingRepository.getById(it) }?.name
+            listName?.let { shoppingRepository.rememberBoughtAs(it, productId) }
+        } else {
+            shoppingRepository.markSubstituted(draft.replacedProductId, productId)
+        }
         shoppingRepository.removeForProduct(productId)
         // Im Einkaufsmodus abgehakt: der Listeneintrag ist erledigt, auch wenn sein Name nicht zum Produkt passt.
         itemId?.let { shoppingRepository.remove(it) }

@@ -29,6 +29,8 @@ SDK-Pfad steht in `local.properties`, Firebase-Konfiguration in `app/google-serv
 - `purchases` (Einkauf, `PurchaseDraftStore`) und `shoppingAliases` (gemerkte Listennamen, `ShoppingAliasStore`) sind
   Haushaltsdaten (Room v12, nur `DATA`, nicht `BULK`/Backup); letzte Änderung gewinnt. Alias-Doc-ID = URL-kodierter
   Schlüssel. Bilder der Artikel gehen als `images/{name}` hoch (Cache-Bild wird beim Speichern in den `ImageStore` kopiert).
+- Ersatzkauf ("+ Bestand", `PurchaseLogic.replaceChecked`, `PurchaseDraft.replacedProductId`): steht als Alias mit dem
+  Schlüssel `ersatz:<Produkt>:<Ersatz>` in `shoppingAliases`; `ShoppingLogic.shortages` zählt den Bestand des Ersatzes mit.
 - `categoryRules` (gelernte Zuordnung Kategorie → Zutatengruppe, `CategoryRuleStore`, Room v14) wie `shoppingAliases`:
   nur `DATA`, Doc-ID = URL-kodierter Schlüssel. Reihenfolge der Gruppe: manuell > Regel > `OffCategoryMapping` > Stichwörter.
   Seit 2.29 hat das Produktformular kein Gruppenfeld mehr: keine neuen Handwerte/Regeln, Altdaten wirken weiter
