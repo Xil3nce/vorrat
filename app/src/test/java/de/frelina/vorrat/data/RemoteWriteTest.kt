@@ -137,6 +137,25 @@ class RemoteWriteTest : DbTestBase() {
         assertEquals(4, db.locationDao().getById(saved.id)!!.levels)
     }
 
+    @Test fun `Icon eines Orts wird gespeichert, synchronisiert und beim Umbenennen behalten`() = runBlocking {
+        val saved = catalogRepo.addLocation("Nudeln", icon = "nudelschublade") as SaveResult.Saved
+        assertEquals("nudelschublade", remote.doc(RemoteCollection.LOCATIONS, saved.id)!!["icon"])
+        catalogRepo.renameLocation(db.locationDao().getById(saved.id)!!, "Nudelschublade")
+        val doc = remote.doc(RemoteCollection.LOCATIONS, saved.id)!!
+        assertEquals("nudelschublade", doc["icon"])
+        assertEquals("nudelschublade", RemoteMapper.location(saved.id, doc)!!.icon)
+        // Zurück auf Standard.
+        catalogRepo.updateLocation(db.locationDao().getById(saved.id)!!, "Nudelschublade", null, null, null)
+        assertNull(db.locationDao().getById(saved.id)!!.icon)
+        assertNull(remote.doc(RemoteCollection.LOCATIONS, saved.id)!!["icon"])
+    }
+
+    @Test fun `Ort einer aelteren App-Version ohne Icon-Feld bleibt gueltig`() {
+        val location = RemoteMapper.location("l1", mapOf("name" to "Keller", "levels" to 2L))!!
+        assertEquals(2, location.levels)
+        assertNull(location.icon)
+    }
+
     @Test fun `Stammdaten werden geschrieben und geloescht`() = runBlocking {
         val saved = catalogRepo.addLocation("Keller") as SaveResult.Saved
         assertEquals("Keller", remote.doc(RemoteCollection.LOCATIONS, saved.id)!!["name"])

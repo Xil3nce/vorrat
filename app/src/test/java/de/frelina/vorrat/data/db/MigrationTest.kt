@@ -455,6 +455,29 @@ class MigrationTest {
         }
     }
 
+    @Test fun `Migration 14 nach 15 ergaenzt Icon am Ort und behaelt vorhandene Orte`() {
+        createAt(14) {
+            execSQL("INSERT INTO locations (id, name, levels, shelves) VALUES ('l1', 'Keller', 3, 2)")
+        }
+        val db = Room.databaseBuilder(context, VorratDatabase::class.java, DB)
+            .addMigrations(*VorratDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            runBlocking {
+                val old = db.locationDao().getById("l1")!!
+                assertEquals("Keller", old.name)
+                assertEquals(3, old.levels)
+                assertEquals(2, old.shelves)
+                assertNull(old.icon)
+                db.locationDao().update(old.copy(icon = "keller"))
+                assertEquals("keller", db.locationDao().getById("l1")!!.icon)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val DB ="migration-test.db"
 

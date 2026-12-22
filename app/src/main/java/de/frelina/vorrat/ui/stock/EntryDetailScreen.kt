@@ -34,6 +34,8 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.AlertDialog
 import de.frelina.vorrat.ui.components.GlassCard
+import de.frelina.vorrat.ui.components.LocationGlyph
+import de.frelina.vorrat.ui.components.LocationIcon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -306,6 +308,7 @@ private fun HeaderCard(item: StockItem, state: EntryDetailState, hasNutrition: B
                         stringResource(R.string.field_location),
                         if (item.locationId == null) stringResource(R.string.detail_location_none) else locationText(item),
                         if (item.locationId == null) colors.warning else null,
+                        icon = if (item.locationId == null) null else LocationIcon.of(item.locationIcon),
                     ),
                 )
                 add(
@@ -339,18 +342,21 @@ private fun HeaderCard(item: StockItem, state: EntryDetailState, hasNutrition: B
     }
 }
 
-private data class DetailCell(val label: String, val value: String, val color: Color? = null)
+private data class DetailCell(val label: String, val value: String, val color: Color? = null, val icon: LocationIcon? = null)
 
 @Composable
 private fun DetailValue(cell: DetailCell, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(cell.label, style = MaterialTheme.typography.labelMedium, color = VorratTheme.colors.textSecondary)
-        Text(
-            cell.value,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
-            color = cell.color ?: MaterialTheme.colorScheme.onSurface,
-        )
+        Row {
+            cell.icon?.let { LocationGlyph(it, Modifier.padding(top = 2.dp, end = 6.dp), size = 20.dp) }
+            Text(
+                cell.value,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = cell.color ?: MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }
 

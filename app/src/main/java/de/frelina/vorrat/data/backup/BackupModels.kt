@@ -81,7 +81,14 @@ data class ShoppingItemDto(
 )
 
 @Serializable
-data class LocationDto(val id: String, val name: String, val levels: Int? = null, val shelves: Int? = null)
+data class LocationDto(
+    val id: String,
+    val name: String,
+    val levels: Int? = null,
+    val shelves: Int? = null,
+    /** Seit schemaVersion 15. */
+    val icon: String? = null,
+)
 
 @Serializable
 data class UnitDto(val id: String, val symbol: String, val name: String)

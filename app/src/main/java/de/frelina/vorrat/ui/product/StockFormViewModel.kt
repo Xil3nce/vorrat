@@ -437,8 +437,8 @@ class StockFormViewModel @Inject constructor(
     }
 
     /** Ort direkt beim Erfassen anlegen; liefert ein Ergebnis für Fehlermeldungen im Dialog. */
-    suspend fun createLocation(name: String): SaveResult {
-        val result = catalogRepository.addLocation(name)
+    suspend fun createLocation(name: String, icon: String?): SaveResult {
+        val result = catalogRepository.addLocation(name, icon = icon)
         if (result is SaveResult.Saved) updateEntry { it.copy(locationId = result.id) }
         return result
     }

@@ -28,6 +28,8 @@ data class LocationEntity(
     val levels: Int? = null,
     /** Anzahl Fächer (optional); Auswahl Fach 1 … [shelves]. */
     val shelves: Int? = null,
+    /** Schlüssel des gewählten Icons (siehe LocationIcon); null = Standard-Icon. Seit Schema 15. */
+    val icon: String? = null,
 ) {
     companion object {
         /** Obergrenze für Ebenen/Fächer je Ort (Auswahlliste bleibt handhabbar). */

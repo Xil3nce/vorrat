@@ -54,6 +54,8 @@ fun <T> SelectField(
     supportingText: (@Composable () -> Unit)? = null,
     /** Angezeigter Text, wenn nichts ausgewählt ist (z. B. "Ohne Ort"). */
     emptyText: String? = null,
+    /** Symbol vor jeder Option und vor der Auswahl im Feld. */
+    optionIcon: (@Composable (T) -> Unit)? = null,
     extraItem: (@Composable (close: () -> Unit) -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -65,6 +67,11 @@ fun <T> SelectField(
             label = { Text(label) },
             isError = isError,
             supportingText = supportingText,
+            leadingIcon = if (selected != null && optionIcon != null) {
+                { optionIcon(selected) }
+            } else {
+                null
+            },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .fillMaxWidth()
@@ -74,6 +81,7 @@ fun <T> SelectField(
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(optionLabel(option)) },
+                    leadingIcon = optionIcon?.let { icon -> { icon(option) } },
                     onClick = {
                         onSelect(option)
                         expanded = false

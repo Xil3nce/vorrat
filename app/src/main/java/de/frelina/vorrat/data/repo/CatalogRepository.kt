@@ -37,11 +37,11 @@ class CatalogRepository @Inject constructor(
     // ---------- Orte ----------
     fun observeLocations(): Flow<List<LocationEntity>> = locationDao.observeAll()
 
-    suspend fun addLocation(name: String, levels: Int? = null, shelves: Int? = null): SaveResult {
+    suspend fun addLocation(name: String, levels: Int? = null, shelves: Int? = null, icon: String? = null): SaveResult {
         val n = name.trim()
         if (n.isEmpty()) return SaveResult.Blank
         if (locationDao.findByName(n) != null) return SaveResult.Duplicate
-        val location = LocationEntity(name = n, levels = levels.slotCount(), shelves = shelves.slotCount())
+        val location = LocationEntity(name = n, levels = levels.slotCount(), shelves = shelves.slotCount(), icon = icon)
         return guardUnique {
             locationDao.insert(location)
             SaveResult.Saved(location.id)
@@ -51,13 +51,19 @@ class CatalogRepository @Inject constructor(
     suspend fun renameLocation(location: LocationEntity, newName: String): SaveResult =
         updateLocation(location, newName, location.levels, location.shelves)
 
-    /** Name sowie Anzahl Ebenen/Fächer ändern (null bzw. ≤ 0 = nicht festgelegt). */
-    suspend fun updateLocation(location: LocationEntity, newName: String, levels: Int?, shelves: Int?): SaveResult {
+    /** Name, Anzahl Ebenen/Fächer (null bzw. ≤ 0 = nicht festgelegt) und Icon (null = Standard) ändern. */
+    suspend fun updateLocation(
+        location: LocationEntity,
+        newName: String,
+        levels: Int?,
+        shelves: Int?,
+        icon: String? = location.icon,
+    ): SaveResult {
         val n = newName.trim()
         if (n.isEmpty()) return SaveResult.Blank
         val existing = locationDao.findByName(n)
         if (existing != null && existing.id != location.id) return SaveResult.Duplicate
-        val renamed = location.copy(name = n, levels = levels.slotCount(), shelves = shelves.slotCount())
+        val renamed = location.copy(name = n, levels = levels.slotCount(), shelves = shelves.slotCount(), icon = icon)
         return guardUnique {
             locationDao.update(renamed)
             SaveResult.Saved(location.id)

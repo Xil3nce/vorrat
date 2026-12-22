@@ -74,6 +74,8 @@ import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import de.frelina.vorrat.ui.components.GlassCard
+import de.frelina.vorrat.ui.components.LocationGlyph
+import de.frelina.vorrat.ui.components.LocationIcon
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -429,7 +431,11 @@ private fun LocationPicker(
             border = BorderStroke(1.dp, if (selected != null) primary else VorratTheme.colors.glassBorder),
             modifier = Modifier.fillMaxSize(),
         ) {
-            Icon(Icons.Outlined.Place, contentDescription = null, modifier = Modifier.size(20.dp))
+            if (selected != null) {
+                LocationGlyph(LocationIcon.of(selected.icon), size = 20.dp)
+            } else {
+                Icon(Icons.Outlined.Place, contentDescription = null, modifier = Modifier.size(20.dp))
+            }
             Spacer(Modifier.size(6.dp))
             Text(
                 selected?.name ?: stringResource(R.string.scan_location_none),
@@ -442,6 +448,7 @@ private fun LocationPicker(
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.scan_location_menu_none)) },
+                leadingIcon = { Icon(Icons.Outlined.Place, contentDescription = null) },
                 trailingIcon = { if (selected == null) Icon(Icons.Outlined.Check, contentDescription = null) },
                 onClick = { open = false; onSelect(null) },
             )
@@ -449,6 +456,7 @@ private fun LocationPicker(
             locations.forEach { location ->
                 DropdownMenuItem(
                     text = { Text(location.name) },
+                    leadingIcon = { LocationGlyph(LocationIcon.of(location.icon)) },
                     trailingIcon = { if (location.id == selected?.id) Icon(Icons.Outlined.Check, contentDescription = null) },
                     onClick = { open = false; onSelect(location.id) },
                 )

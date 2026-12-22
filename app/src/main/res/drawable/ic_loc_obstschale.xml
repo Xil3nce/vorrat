@@ -1,0 +1,35 @@
+<!-- Orts-Icon "Obstschale"; Auswahl in ui/components/LocationIcon.kt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillAlpha="0.2"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2.8 12.5h18.4c0 3.8-2.6 7-5.9 8H8.7c-3.3-1-5.9-4.2-5.9-8z" />
+    <path
+        android:pathData="M2.8 12.5h18.4c0 3.8-2.6 7-5.9 8H8.7c-3.3-1-5.9-4.2-5.9-8z"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M5.3 12.5a3.9 3.9 0 0 1 7.6-1.6"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M11.8 12.5a3.5 3.5 0 1 1 6.9 0"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M9.3 7.9C9.3 5.7 10.5 4.2 12.6 3.7"
+        android:strokeWidth="1.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

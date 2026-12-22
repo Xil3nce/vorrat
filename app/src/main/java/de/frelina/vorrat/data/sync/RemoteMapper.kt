@@ -36,6 +36,7 @@ object RemoteMapper {
         "name" to e.name,
         "levels" to e.levels?.toLong(),
         "shelves" to e.shelves?.toLong(),
+        "icon" to e.icon,
     )
 
     fun toMap(e: UnitEntity): Map<String, Any?> = mapOf("symbol" to e.symbol, "name" to e.name)
@@ -164,6 +165,7 @@ object RemoteMapper {
             name = name,
             levels = m.long("levels")?.toInt()?.takeIf { it in 1..LocationEntity.MAX_SLOTS },
             shelves = m.long("shelves")?.toInt()?.takeIf { it in 1..LocationEntity.MAX_SLOTS },
+            icon = m.str("icon")?.takeIf(String::isNotBlank),
         )
     }
 

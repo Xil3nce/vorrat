@@ -77,6 +77,9 @@ import de.frelina.vorrat.data.repo.SaveResult
 import de.frelina.vorrat.ui.components.AutocompleteField
 import de.frelina.vorrat.ui.components.DateField
 import de.frelina.vorrat.ui.components.ErrorSupportingText
+import de.frelina.vorrat.ui.components.LocationGlyph
+import de.frelina.vorrat.ui.components.LocationIcon
+import de.frelina.vorrat.ui.components.LocationIconPicker
 import de.frelina.vorrat.ui.components.NumberField
 import de.frelina.vorrat.ui.components.ProductImage
 import de.frelina.vorrat.ui.components.SelectField
@@ -643,7 +646,7 @@ private fun StockFields(
     form: EntryForm,
     locations: List<LocationEntity>,
     onChange: ((EntryForm) -> EntryForm) -> Unit,
-    onCreateLocation: suspend (String) -> SaveResult,
+    onCreateLocation: suspend (name: String, icon: String?) -> SaveResult,
     onSetFrozen: (Boolean) -> Unit,
     nfcEntryId: String,
     onNfcWritten: (String) -> Unit,
@@ -692,6 +695,7 @@ private fun StockFields(
             optionLabel = { it.name },
             onSelect = { loc -> onChange { it.copy(locationId = loc.id) } },
             emptyText = stringResource(R.string.location_none_later),
+            optionIcon = { LocationGlyph(LocationIcon.of(it.icon)) },
             supportingText = if (form.locationId == null) {
                 { Text(stringResource(R.string.field_location_optional_hint)) }
             } else {
@@ -766,12 +770,14 @@ private fun StockFields(
         )
     }
     if (newLocationDialog) {
+        var icon by rememberSaveable { mutableStateOf<String?>(null) }
         NameDialog(
             title = stringResource(R.string.locations_new),
             label = stringResource(R.string.locations_name),
             initial = "",
             onDismiss = { newLocationDialog = false },
-            onConfirm = onCreateLocation,
+            onConfirm = { name -> onCreateLocation(name, icon) },
+            extra = { LocationIconPicker(selected = icon, onSelect = { icon = it }) },
         )
     }
 }
@@ -859,7 +865,7 @@ private fun SlotField(
 
 /**
  * Dialog zur Eingabe eines Namens; [onConfirm] liefert das Speicherergebnis,
- * damit Fehler (leer/doppelt) direkt im Dialog angezeigt werden.
+ * damit Fehler (leer/doppelt) direkt im Dialog angezeigt werden. [extra] steht unter dem Namensfeld.
  */
 @Composable
 fun NameDialog(
@@ -868,6 +874,7 @@ fun NameDialog(
     initial: String,
     onDismiss: () -> Unit,
     onConfirm: suspend (String) -> SaveResult,
+    extra: (@Composable () -> Unit)? = null,
 ) {
     var text by rememberSaveable { mutableStateOf(initial) }
     var error by remember { mutableStateOf<Int?>(null) }
@@ -876,14 +883,17 @@ fun NameDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it; error = null },
-                label = { Text(label) },
-                singleLine = true,
-                isError = error != null,
-                supportingText = error?.let { e -> { Text(stringResource(e), color = MaterialTheme.colorScheme.error) } },
-            )
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it; error = null },
+                    label = { Text(label) },
+                    singleLine = true,
+                    isError = error != null,
+                    supportingText = error?.let { e -> { Text(stringResource(e), color = MaterialTheme.colorScheme.error) } },
+                )
+                extra?.invoke()
+            }
         },
         confirmButton = {
             TextButton(onClick = {
